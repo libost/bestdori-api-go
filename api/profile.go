@@ -530,6 +530,7 @@ func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string,
 	}
 	// Scores are additive, so replacing a character's card with its best one cannot hurt the team.
 	best := make(map[int]candidate)
+	// Initialize the card map once to reduce API calls. This is a performance optimization to avoid fetching card details multiple times.
 	cardMap, err := s.api.InitCards(ctx)
 	if err != nil {
 		return nil, err
@@ -539,28 +540,42 @@ func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string,
 		if err != nil {
 			return nil, err
 		}
+		// Skip cards that are not complying with the event's attribute filter, if any.
+		// This can improve performance by reducing the number of cards to consider, especially if the profile contains enormous amounts of cards.
 		if attr != "" && attr != summary.GetAttribute() {
 			continue
 		}
-
-		detail, err := s.api.GetCard(ctx, strconv.Itoa(card.ID))
-		if err != nil {
-			return nil, err
-		}
-		stats, ok := detail.Stats.Levels[card.Level]
+		// In the card map, it contains the card's stats for highest and lowest levels. Therefore we can use the card map to get the stats for the card's level without making additional API calls.
+		// This can be the most performance optimization, as user profiles are generated with cards at highest levels by default.
+		stats, ok := summary.Stat.Levels[card.Level]
 		if !ok {
-			return nil, fmt.Errorf("card %d has no stats for level %d", card.ID, card.Level)
+			detail, err := s.api.GetCard(ctx, strconv.Itoa(card.ID))
+			if err != nil {
+				return nil, err
+			}
+			// Unfortunately, the stats for the card are not increased by level in a linear fashion, so we have no choice but to get the card's details to get the stats for the card's level. This is a performance hit, but it is necessary to get the correct stats for the card's level.
+			stats, ok = detail.Stats.Levels[card.Level]
+			if !ok {
+				return nil, fmt.Errorf("card %d has no stats for level %d", card.ID, card.Level)
+			}
 		}
-		bonus, charMatch := charBonuses[detail.CharacterID]
-		if attr != "" && attr == detail.GetAttribute() {
+		bonus, charMatch := charBonuses[summary.CharacterID]
+		if attr != "" && attr == summary.GetAttribute() {
 			bonus += attrBonus
 			if charMatch {
 				bonus += event.EventAttributeAndCharacterBonus.PointPercent
 			}
 		}
+		if card.Eps > 0 {
+			for i := range card.Eps {
+				stats.Performance += summary.Stat.Episodes[i].Performance
+				stats.Technique += summary.Stat.Episodes[i].Technique
+				stats.Visual += summary.Stat.Episodes[i].Visual
+			}
+		}
 		c := candidate{card.ID, bonus, stats.Performance + stats.Technique + stats.Visual}
-		if prev, ok := best[detail.CharacterID]; !ok || rank(c, prev) < 0 {
-			best[detail.CharacterID] = c
+		if prev, ok := best[summary.CharacterID]; !ok || rank(c, prev) < 0 {
+			best[summary.CharacterID] = c
 		}
 	}
 	const teamSize = 5

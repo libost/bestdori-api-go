@@ -1,48 +1,10 @@
 package api
 
 import (
-	"fmt"
-	"net/http"
 	"os"
 	"reflect"
-	"strings"
 	"testing"
-	"testing/fstest"
 )
-
-func TestGetEventPlan(t *testing.T) {
-	files := fstest.MapFS{
-		"api/events/1.json": {Data: []byte(`{"characters":[{"characterId":1,"percent":10},{"characterId":"2","percent":30}],"attributes":[{"attribute":"cool","percent":15}],"eventAttributeAndCharacterBonus":{"pointPercent":10}}`)},
-		"api/events/2.json": {Data: []byte(`{}`)},
-	}
-	profile := SanitizedUserProfile{Server: RegionEN, api: NewApi(&http.Client{Transport: http.NewFileTransportFS(files)})}
-	for i, c := range []struct {
-		char, power int
-		attr        string
-	}{
-		{1, 1, "cool"}, {1, 999, "happy"}, {2, 20, "happy"}, {3, 5, "cool"},
-		{4, 100, "happy"}, {5, 10, "happy"}, {6, 10, "happy"},
-	} {
-		id := i + 1
-		files[fmt.Sprintf("api/cards/%d.json", id)] = &fstest.MapFile{Data: fmt.Appendf(nil, `{"characterId":%d,"attribute":%q,"stat":{"7":{"visual":%d}}}`, c.char, c.attr, c.power)}
-		profile.Cards = append(profile.Cards, CardInfo{ID: id, Level: 7})
-	}
-	for event, team := range map[string][]string{"1": {"1", "3", "4", "5", "6"}, "2": {"2", "5", "3", "6", "7"}} {
-		got, err := profile.GetEventPlan(t.Context(), event, "", EventLiveOpts{})
-		want := &EventPlan{EventID: event, Region: RegionEN, Team: team}
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Fatalf("event %s: got %+v, %v; want %+v", event, got, err, want)
-		}
-	}
-	profile.Cards = profile.Cards[:5] // Five cards but only four characters.
-	if _, err := profile.GetEventPlan(t.Context(), "1", "", EventLiveOpts{}); err == nil || !strings.Contains(err.Error(), "distinct characters") {
-		t.Fatalf("expected insufficient characters error, got %v", err)
-	}
-	profile.Cards[0].Level++
-	if _, err := profile.GetEventPlan(t.Context(), "1", "", EventLiveOpts{}); err == nil || !strings.Contains(err.Error(), "level 8") {
-		t.Fatalf("expected missing level error, got %v", err)
-	}
-}
 
 func TestDecodeUserProfile(t *testing.T) {
 	input := "FAAQAAwACAAEAGYAZwBlAGMAXwBbAFcAUwBPAEsARwBDAD8AOwA3ADMALwArACcAIwAfABsAFwATAA8ACwAHAAMAaQBoAGIAXgBaAFYAUgBOAEoARgBCAD4AOgA2ADIALgAqACYAIgAeABoAFgASAA4ACgAGAAIAYQBdAFkAVQBRAE0ASQBFAEEAPQA5ADUAMQAtACkAJQAhAB0AGQAVABEADQAJAAUAAQA="

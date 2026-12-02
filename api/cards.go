@@ -33,18 +33,7 @@ type Cards struct {
 	ReleasedAt      []Timestamp `json:"releasedAt"`
 	SkillID         int         `json:"skillId"`
 	Type            string      `json:"type"`
-	Stat            CardStat    `json:"stat"`
-}
-
-type CardStatValue struct {
-	Performance int `json:"performance"`
-	Technique   int `json:"technique"`
-	Visual      int `json:"visual"`
-}
-
-type CardStat struct {
-	Levels   map[string]CardStatValue `json:"-"`
-	Episodes []CardStatValue          `json:"episodes"`
+	Stat            Stat        `json:"stat"`
 }
 
 type CardsMap map[string]Cards
