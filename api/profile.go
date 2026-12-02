@@ -507,7 +507,7 @@ func (r Room) String() string {
 // Other bonuses, items and skills are not modeled. Team contains card IDs in rank
 // order (lower ID breaks ties), not skill activation order. songID and opts are
 // reserved for future live scoring; this method does not predict event points.
-func (s *SanitizedUserProfile) getEventPlan(ctx context.Context, eventID string, songID string, opts EventLiveOpts) (*EventPlan, error) {
+func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string, songID string, opts EventLiveOpts) (*EventPlan, error) {
 	event, err := s.api.GetEvent(ctx, eventID)
 	if err != nil {
 		return nil, err
