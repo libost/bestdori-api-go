@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"slices"
 	"testing"
 )
@@ -9,14 +8,14 @@ import (
 func TestGetGachaById(t *testing.T) {
 	client := NewApi(nil)
 	// Initialize gachas first
-	gachas, err := client.InitGachas(context.Background())
+	gachas, err := client.InitGachas(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when initializing gachas, got error: %v", err)
 	}
 	if gachas == nil {
 		t.Fatal("Expected gachas to be non-empty")
 	}
-	if err = gachas.UpdateGachas(context.Background()); err != nil {
+	if err = gachas.UpdateGachas(t.Context()); err != nil {
 		t.Fatalf("Failed to update gachas: %v", err)
 	}
 	gacha, err := gachas.GetGacha("1166")
@@ -29,11 +28,11 @@ func TestGetGachaById(t *testing.T) {
 	if !gacha.IsAvailable(RegionJP) {
 		t.Fatal("Expected gacha to be available in JP region")
 	}
-	if bannerFile, err := gacha.GetBannerFile(context.Background(), RegionJP); bannerFile == nil || err != nil {
+	if bannerFile, err := gacha.GetBannerFile(t.Context(), RegionJP); bannerFile == nil || err != nil {
 		t.Fatalf("Expected gacha banner file to be non-empty and no error, got bannerFile: %v, error: %v", bannerFile, err)
 	}
-	if gacha.GetBannerURL(context.Background(), RegionJP) != "https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png" {
-		t.Fatalf("Expected gacha banner URL to be 'https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png', got '%s'", gacha.GetBannerURL(context.Background(), RegionJP))
+	if gacha.GetBannerURL(t.Context(), RegionJP) != "https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png" {
+		t.Fatalf("Expected gacha banner URL to be 'https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png', got '%s'", gacha.GetBannerURL(t.Context(), RegionJP))
 	}
 	if gacha.GetTitle(RegionJP) != "落涙のPouring Rainガチャ" {
 		t.Fatalf("Expected gacha title to be '落涙のPouring Rainガチャ', got '%s'", gacha.GetTitle(RegionJP))
@@ -44,7 +43,7 @@ func TestGetGachaById(t *testing.T) {
 	if len(gacha.GetNewCards()) == 0 {
 		t.Fatal("Expected gacha new cards to be non-empty")
 	}
-	if card, err := gacha.GetNewCards()[0].GetCard(context.Background()); card == nil || err != nil {
+	if card, err := gacha.GetNewCards()[0].GetCard(t.Context()); card == nil || err != nil {
 		t.Fatalf("Expected gacha new card to be non-empty and no error, got card: %v, error: %v", card, err)
 	}
 	if gacha.GetPublishTime(RegionJP).Format("2006-01-02 15:04:05") != "2023-07-20 06:00:00" {
@@ -53,7 +52,7 @@ func TestGetGachaById(t *testing.T) {
 	if gacha.GetType() != "permanent" {
 		t.Fatalf("Expected gacha type to be 'permanent', got '%s'", gacha.GetType())
 	}
-	gachaDetail, err := gacha.GetGacha(context.Background())
+	gachaDetail, err := gacha.GetGacha(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when getting gacha detail, got error: %v", err)
 	}
@@ -78,16 +77,16 @@ func TestGetGachaById(t *testing.T) {
 	if gachaDetail.GetAnnotation(RegionJP) != "・下記提供割合でメンバーが出現します。\n・出現メンバーはすべて特訓前の状態になります。\n・｢★3以上1人確定｣は｢確定枠提供割合｣をご確認ください。\n・メンバー毎に表示している提供割合は、\n表示上小数点第4位にて四捨五入しているため、\n全てを合算しても100%にならない場合があります。" {
 		t.Fatalf("Expected gacha detail annotation to be '・下記提供割合でメンバーが出現します。\n・出現メンバーはすべて特訓前の状態になります。\n・｢★3以上1人確定｣は｢確定枠提供割合｣をご確認ください。\n・メンバー毎に表示している提供割合は、\n表示上小数点第4位にて四捨五入しているため、\n全てを合算しても100%%にならない場合があります。', got '%s'", gachaDetail.GetAnnotation(RegionJP))
 	}
-	if gachaDetail.GetBannerURL(context.Background(), RegionJP) != "https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png" {
-		t.Fatalf("Expected gacha detail banner URL to be 'https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png', got '%s'", gachaDetail.GetBannerURL(context.Background(), RegionJP))
+	if gachaDetail.GetBannerURL(t.Context(), RegionJP) != "https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png" {
+		t.Fatalf("Expected gacha detail banner URL to be 'https://bestdori.com/assets/jp/homebanner_rip/banner_gacha1166.png', got '%s'", gachaDetail.GetBannerURL(t.Context(), RegionJP))
 	}
-	if bannerFile, err := gachaDetail.GetBannerFile(context.Background(), RegionJP); bannerFile == nil || err != nil {
+	if bannerFile, err := gachaDetail.GetBannerFile(t.Context(), RegionJP); bannerFile == nil || err != nil {
 		t.Fatalf("Expected gacha detail banner file to be non-empty and no error, got bannerFile: %v, error: %v", bannerFile, err)
 	}
 	if len(gachaDetail.GetNewCards()) == 0 {
 		t.Fatal("Expected gacha detail new cards to be non-empty")
 	}
-	if card, err := gachaDetail.GetNewCards()[0].GetCard(context.Background()); card == nil || err != nil {
+	if card, err := gachaDetail.GetNewCards()[0].GetCard(t.Context()); card == nil || err != nil {
 		t.Fatalf("Expected gacha detail new card to be non-empty and no error, got card: %v, error: %v", card, err)
 	}
 	if len(gachaDetail.GetCardSpecifiedWeight()) == 0 {
@@ -130,7 +129,7 @@ func TestGetGachaById(t *testing.T) {
 
 func TestGetGachaTitles(t *testing.T) {
 	client := NewApi(nil)
-	gachas, err := client.InitGachas(context.Background())
+	gachas, err := client.InitGachas(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize gachas: %v", err)
 	}

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"slices"
 	"testing"
 )
@@ -9,14 +8,14 @@ import (
 func TestGetComicById(t *testing.T) {
 	client := NewApi(nil)
 	// Initialize comics first
-	comics, err := client.InitComics(context.Background())
+	comics, err := client.InitComics(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize comics: %v", err)
 	}
 	if comics == nil {
 		t.Fatal("Expected comics, got nil")
 	}
-	if err = comics.UpdateComics(context.Background()); err != nil {
+	if err = comics.UpdateComics(t.Context()); err != nil {
 		t.Fatalf("Failed to update comics: %v", err)
 	}
 	comic, err := comics.GetComic("1469")
@@ -41,14 +40,14 @@ func TestGetComicById(t *testing.T) {
 	if comic.GetComicURL(RegionJP) != "https://bestdori.com/assets/jp/comic/comic_fourframe/comic_fourframe_469_rip/comic_fourframe_469.png" {
 		t.Fatalf("Expected comic URL to be 'https://bestdori.com/assets/jp/comic/comic_fourframe/comic_fourframe_469_rip/comic_fourframe_469.png', got '%s'", comic.GetComicURL(RegionJP))
 	}
-	comicFile, err := comic.GetComicFile(context.Background(), RegionJP)
+	comicFile, err := comic.GetComicFile(t.Context(), RegionJP)
 	if err != nil {
 		t.Fatalf("Failed to get comic file: %v", err)
 	}
 	if len(comicFile) == 0 {
 		t.Fatal("Expected comic file to be non-empty")
 	}
-	chars, err := comic.GetCharacters(context.Background())
+	chars, err := comic.GetCharacters(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get comic characters: %v", err)
 	}
@@ -59,7 +58,7 @@ func TestGetComicById(t *testing.T) {
 
 func TestGetComicTitles(t *testing.T) {
 	client := NewApi(nil)
-	comics, err := client.InitComics(context.Background())
+	comics, err := client.InitComics(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize comics: %v", err)
 	}

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"slices"
 	"testing"
 )
@@ -9,14 +8,14 @@ import (
 func TestGetLoginBonusById(t *testing.T) {
 	client := NewApi(nil)
 	// Initialize login bonuses first
-	loginBonuses, err := client.InitLoginBonuses(context.Background())
+	loginBonuses, err := client.InitLoginBonuses(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when initializing login bonuses, got error: %v", err)
 	}
 	if loginBonuses == nil {
 		t.Fatal("Expected login bonuses to be non-empty")
 	}
-	if err = loginBonuses.UpdateLoginBonuses(context.Background()); err != nil {
+	if err = loginBonuses.UpdateLoginBonuses(t.Context()); err != nil {
 		t.Fatalf("Expected no error when updating login bonuses, got error: %v", err)
 	}
 	lb, err := loginBonuses.GetLoginBonus("1590")
@@ -41,16 +40,16 @@ func TestGetLoginBonusById(t *testing.T) {
 	if lb.GetEndTime(RegionJP).Format("2006-01-02 15:04:05") != "2026-11-18 05:59:59" {
 		t.Fatalf("Expected login bonus end time to be '2026-11-18 05:59:59', got '%s'", lb.GetEndTime(RegionJP).Format("2006-01-02 15:04:05"))
 	}
-	if lb.GetBannerURL(context.Background(), RegionJP) != "https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png" {
-		t.Fatalf("Expected login bonus banner URL to be 'https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png', got '%s'", lb.GetBannerURL(context.Background(), RegionJP))
+	if lb.GetBannerURL(t.Context(), RegionJP) != "https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png" {
+		t.Fatalf("Expected login bonus banner URL to be 'https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png', got '%s'", lb.GetBannerURL(t.Context(), RegionJP))
 	}
-	if bannerFile, err := lb.GetBannerFile(context.Background(), RegionJP); bannerFile == nil || err != nil {
+	if bannerFile, err := lb.GetBannerFile(t.Context(), RegionJP); bannerFile == nil || err != nil {
 		t.Fatalf("Expected login bonus banner file to be non-empty and no error, got bannerFile: %v, error: %v", bannerFile, err)
 	}
 	if lb.GetAssetBundleNames(RegionJP) != "collabo_manosaba_kinen_present_1" {
 		t.Fatalf("Expected login bonus asset bundle names to be 'collabo_manosaba_kinen_present_1', got '%s'", lb.GetAssetBundleNames(RegionJP))
 	}
-	details, err := lb.GetLoginBonus(context.Background())
+	details, err := lb.GetLoginBonus(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when getting login bonus details, got error: %v", err)
 	}
@@ -69,10 +68,10 @@ func TestGetLoginBonusById(t *testing.T) {
 	if details.GetEndTime(RegionJP).Format("2006-01-02 15:04:05") != "2026-11-18 05:59:59" {
 		t.Fatalf("Expected login bonus details end time to be '2026-11-18 05:59:59', got '%s'", details.GetEndTime(RegionJP).Format("2006-01-02 15:04:05"))
 	}
-	if details.GetBannerURL(context.Background(), RegionJP) != "https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png" {
-		t.Fatalf("Expected login bonus details banner URL to be 'https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png', got '%s'", details.GetBannerURL(context.Background(), RegionJP))
+	if details.GetBannerURL(t.Context(), RegionJP) != "https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png" {
+		t.Fatalf("Expected login bonus details banner URL to be 'https://bestdori.com/assets/jp/event/loginbonus/collabo_manosaba_kinen_present_1_rip/background.png', got '%s'", details.GetBannerURL(t.Context(), RegionJP))
 	}
-	if bannerFile, err := details.GetBannerFile(context.Background(), RegionJP); bannerFile == nil || err != nil {
+	if bannerFile, err := details.GetBannerFile(t.Context(), RegionJP); bannerFile == nil || err != nil {
 		t.Fatalf("Expected login bonus details banner file to be non-empty and no error, got bannerFile: %v, error: %v", bannerFile, err)
 	}
 	if details.GetAssetBundleNames(RegionJP) != "collabo_manosaba_kinen_present_1" {
@@ -100,7 +99,7 @@ func TestGetLoginBonusById(t *testing.T) {
 
 func TestGetLoginBonusTitles(t *testing.T) {
 	client := NewApi(nil)
-	loginBonuses, err := client.InitLoginBonuses(context.Background())
+	loginBonuses, err := client.InitLoginBonuses(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when initializing login bonuses, got error: %v", err)
 	}

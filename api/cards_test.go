@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"slices"
 	"testing"
 	"time"
@@ -10,14 +9,14 @@ import (
 func TestGetCardById(t *testing.T) {
 	client := NewApi(nil)
 	// Initialize cards first
-	cardsMap, err := client.InitCards(context.Background())
+	cardsMap, err := client.InitCards(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize cards: %v", err)
 	}
 	if cardsMap == nil {
 		t.Fatal("Expected cards map, got nil")
 	}
-	if err = cardsMap.UpdateCards(context.Background()); err != nil {
+	if err = cardsMap.UpdateCards(t.Context()); err != nil {
 		t.Fatalf("Failed to update cards: %v", err)
 	}
 	hina947, err := cardsMap.GetCard("947")
@@ -51,27 +50,27 @@ func TestGetCardById(t *testing.T) {
 	if hina947.GetLevelLimit() != 50 {
 		t.Fatalf("Expected card level limit 50, got '%d'", hina947.GetLevelLimit())
 	}
-	normal, err := hina947.GetArtsFile(context.Background(), RegionCN, CardStatusNormal)
+	normal, err := hina947.GetArtsFile(t.Context(), RegionCN, CardStatusNormal)
 	if err != nil {
 		t.Fatalf("Failed to get card arts file: %v", err)
 	}
 	if normal == nil {
 		t.Fatal("Expected card arts file, got nil")
 	}
-	if hina947.GetArtsURL(context.Background(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png" {
-		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png', got '%s'", hina947.GetArtsURL(context.Background(), RegionCN, CardStatusNormal))
+	if hina947.GetArtsURL(t.Context(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png" {
+		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png', got '%s'", hina947.GetArtsURL(t.Context(), RegionCN, CardStatusNormal))
 	}
-	after, err := hina947.GetArtsFile(context.Background(), RegionCN, CardStatusAfterTraining)
+	after, err := hina947.GetArtsFile(t.Context(), RegionCN, CardStatusAfterTraining)
 	if err != nil {
 		t.Fatalf("Failed to get card arts file: %v", err)
 	}
 	if after == nil {
 		t.Fatal("Expected card arts file, got nil")
 	}
-	if hina947.GetArtsURL(context.Background(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png" {
-		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png', got '%s'", hina947.GetArtsURL(context.Background(), RegionCN, CardStatusAfterTraining))
+	if hina947.GetArtsURL(t.Context(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png" {
+		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png', got '%s'", hina947.GetArtsURL(t.Context(), RegionCN, CardStatusAfterTraining))
 	}
-	attr, err := hina947.GetAttributeIconFile(context.Background())
+	attr, err := hina947.GetAttributeIconFile(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get card attribute icon file: %v", err)
 	}
@@ -81,27 +80,27 @@ func TestGetCardById(t *testing.T) {
 	if hina947.GetAttributeIconURL() != "https://bestdori.com/res/icon/pure.svg" {
 		t.Fatalf("Expected card attribute icon URL 'https://bestdori.com/res/icon/pure.svg', got '%s'", hina947.GetAttributeIconURL())
 	}
-	thumbNormal, err := hina947.GetThumbnailFile(context.Background(), RegionCN, CardStatusNormal)
+	thumbNormal, err := hina947.GetThumbnailFile(t.Context(), RegionCN, CardStatusNormal)
 	if err != nil {
 		t.Fatalf("Failed to get card thumbnail file: %v", err)
 	}
 	if thumbNormal == nil {
 		t.Fatal("Expected card thumbnail file, got nil")
 	}
-	if hina947.GetThumbnailURL(context.Background(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png" {
-		t.Fatalf("Expected card thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png', got '%s'", hina947.GetThumbnailURL(context.Background(), RegionCN, CardStatusNormal))
+	if hina947.GetThumbnailURL(t.Context(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png" {
+		t.Fatalf("Expected card thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png', got '%s'", hina947.GetThumbnailURL(t.Context(), RegionCN, CardStatusNormal))
 	}
-	thumbAfter, err := hina947.GetThumbnailFile(context.Background(), RegionCN, CardStatusAfterTraining)
+	thumbAfter, err := hina947.GetThumbnailFile(t.Context(), RegionCN, CardStatusAfterTraining)
 	if err != nil {
 		t.Fatalf("Failed to get card thumbnail file: %v", err)
 	}
 	if thumbAfter == nil {
 		t.Fatal("Expected card thumbnail file, got nil")
 	}
-	if hina947.GetThumbnailURL(context.Background(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png" {
-		t.Fatalf("Expected card thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png', got '%s'", hina947.GetThumbnailURL(context.Background(), RegionCN, CardStatusAfterTraining))
+	if hina947.GetThumbnailURL(t.Context(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png" {
+		t.Fatalf("Expected card thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png', got '%s'", hina947.GetThumbnailURL(t.Context(), RegionCN, CardStatusAfterTraining))
 	}
-	frame, err := hina947.GetThumbnailFrameFile(context.Background())
+	frame, err := hina947.GetThumbnailFrameFile(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get card thumbnail frame file: %v", err)
 	}
@@ -111,7 +110,7 @@ func TestGetCardById(t *testing.T) {
 	if hina947.GetThumbnailFrameURL() != "https://bestdori.com/res/image/card-4.png" {
 		t.Fatalf("Expected card thumbnail frame URL 'https://bestdori.com/res/image/card-4.png', got '%s'", hina947.GetThumbnailFrameURL())
 	}
-	char, err := hina947.GetCharacter(context.Background())
+	char, err := hina947.GetCharacter(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get character for card: %v", err)
 	}
@@ -137,7 +136,7 @@ func TestGetCardById(t *testing.T) {
 	if char.GetFavoriteFood(RegionCN) != "泡泡糖、垃圾食品" {
 		t.Fatalf("Expected character favorite food '泡泡糖、垃圾食品', got '%s'", char.GetFavoriteFood(RegionCN))
 	}
-	name, err := char.GetBandName(context.Background(), RegionCN)
+	name, err := char.GetBandName(t.Context(), RegionCN)
 	if err != nil {
 		t.Fatalf("Failed to get character band name: %v", err)
 	}
@@ -183,14 +182,14 @@ func TestGetCardById(t *testing.T) {
 	if char.GetBandLogoURL() != "https://bestdori.com/res/icon/band_4.svg" {
 		t.Fatalf("Expected character band logo URL 'https://bestdori.com/res/icon/band_4.svg', got '%s'", char.GetBandLogoURL())
 	}
-	bandlogo, err := char.GetBandLogoFile(context.Background())
+	bandlogo, err := char.GetBandLogoFile(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get character band logo file: %v", err)
 	}
 	if bandlogo == nil {
 		t.Fatal("Expected character band logo file, got nil or empty")
 	}
-	skill, err := hina947.GetSkill(context.Background())
+	skill, err := hina947.GetSkill(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get skill for card: %v", err)
 	}
@@ -215,29 +214,29 @@ func TestGetCardById(t *testing.T) {
 	if skill.GetOnceEffect().OnceEffectType != "life" {
 		t.Fatalf("Expected skill once effect type 'life', got '%s'", skill.GetOnceEffect().OnceEffectType)
 	}
-	cardtest, err := client.GetCard(context.Background(), "947")
+	cardtest, err := client.GetCard(t.Context(), "947")
 	if err != nil || cardtest == nil {
 		t.Fatalf("Expected to get card by ID '947', got card: %v, error: %v", cardtest, err)
 	}
 	if !cardtest.IsAvailable(RegionCN) {
 		t.Fatal("Expected card to be available in RegionCN")
 	}
-	if normalCard, err := cardtest.GetArtsFile(context.Background(), RegionCN, CardStatusNormal); err != nil || normalCard == nil {
+	if normalCard, err := cardtest.GetArtsFile(t.Context(), RegionCN, CardStatusNormal); err != nil || normalCard == nil {
 		t.Fatalf("Expected to get normal card arts file, got card: %v, error: %v", normalCard, err)
 	}
-	if cardtest.GetArtsURL(context.Background(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png" {
-		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png', got '%s'", cardtest.GetArtsURL(context.Background(), RegionCN, CardStatusNormal))
+	if cardtest.GetArtsURL(t.Context(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png" {
+		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_normal.png', got '%s'", cardtest.GetArtsURL(t.Context(), RegionCN, CardStatusNormal))
 	}
-	if afterCard, err := cardtest.GetArtsFile(context.Background(), RegionCN, CardStatusAfterTraining); err != nil || afterCard == nil {
+	if afterCard, err := cardtest.GetArtsFile(t.Context(), RegionCN, CardStatusAfterTraining); err != nil || afterCard == nil {
 		t.Fatalf("Expected to get after training card arts file, got card: %v, error: %v", afterCard, err)
 	}
-	if cardtest.GetArtsURL(context.Background(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png" {
-		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png', got '%s'", cardtest.GetArtsURL(context.Background(), RegionCN, CardStatusAfterTraining))
+	if cardtest.GetArtsURL(t.Context(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png" {
+		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png', got '%s'", cardtest.GetArtsURL(t.Context(), RegionCN, CardStatusAfterTraining))
 	}
 	if cardtest.GetAttribute() != "PURE" {
 		t.Fatalf("Expected card attribute 'PURE', got '%s'", cardtest.GetAttribute())
 	}
-	if attr, err := cardtest.GetAttributeIconFile(context.Background()); err != nil || attr == nil {
+	if attr, err := cardtest.GetAttributeIconFile(t.Context()); err != nil || attr == nil {
 		t.Fatalf("Expected to get card attribute icon file, got attribute: %v, error: %v", attr, err)
 	}
 	if cardtest.GetAttributeIconURL() != "https://bestdori.com/res/icon/pure.svg" {
@@ -246,7 +245,7 @@ func TestGetCardById(t *testing.T) {
 	if cardtest.GetCardName(RegionCN) != "日菜抽中的大奖" {
 		t.Fatalf("Expected card name '日菜抽中的大奖', got '%s'", cardtest.GetCardName(RegionCN))
 	}
-	if chara, err := cardtest.GetCharacter(context.Background()); err != nil || chara == nil {
+	if chara, err := cardtest.GetCharacter(t.Context()); err != nil || chara == nil {
 		t.Fatalf("Expected to get card character, got character: %v, error: %v", chara, err)
 	}
 	if cardtest.GetGachaText(RegionCN) != "比起这个，去找赠品\n更有噜♪的感觉！" {
@@ -267,22 +266,22 @@ func TestGetCardById(t *testing.T) {
 	if cardtest.GetSkillName(RegionCN) != "很噜♪的要求" {
 		t.Fatalf("Expected card skill name '很噜♪的要求', got '%s'", cardtest.GetSkillName(RegionCN))
 	}
-	if skill, err := cardtest.GetSkill(context.Background()); err != nil || skill == nil {
+	if skill, err := cardtest.GetSkill(t.Context()); err != nil || skill == nil {
 		t.Fatalf("Expected to get card skill, got skill: %v, error: %v", skill, err)
 	}
-	if thumbnail, err := cardtest.GetThumbnailFile(context.Background(), RegionCN, CardStatusNormal); err != nil || thumbnail == nil {
+	if thumbnail, err := cardtest.GetThumbnailFile(t.Context(), RegionCN, CardStatusNormal); err != nil || thumbnail == nil {
 		t.Fatalf("Expected to get card thumbnail file, got thumbnail: %v, error: %v", thumbnail, err)
 	}
-	if cardtest.GetThumbnailURL(context.Background(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png" {
-		t.Fatalf("Expected card thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png', got '%s'", cardtest.GetThumbnailURL(context.Background(), RegionCN, CardStatusNormal))
+	if cardtest.GetThumbnailURL(t.Context(), RegionCN, CardStatusNormal) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png" {
+		t.Fatalf("Expected card thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_normal.png', got '%s'", cardtest.GetThumbnailURL(t.Context(), RegionCN, CardStatusNormal))
 	}
-	if after, err := cardtest.GetThumbnailFile(context.Background(), RegionCN, CardStatusAfterTraining); err != nil || after == nil {
+	if after, err := cardtest.GetThumbnailFile(t.Context(), RegionCN, CardStatusAfterTraining); err != nil || after == nil {
 		t.Fatalf("Expected to get card after training thumbnail file, got thumbnail: %v, error: %v", after, err)
 	}
-	if cardtest.GetThumbnailURL(context.Background(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png" {
-		t.Fatalf("Expected card after training thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png', got '%s'", cardtest.GetThumbnailURL(context.Background(), RegionCN, CardStatusAfterTraining))
+	if cardtest.GetThumbnailURL(t.Context(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png" {
+		t.Fatalf("Expected card after training thumbnail URL 'https://bestdori.com/assets/cn/thumb/chara/card00018_rip/res017040_after_training.png', got '%s'", cardtest.GetThumbnailURL(t.Context(), RegionCN, CardStatusAfterTraining))
 	}
-	if frame, err := cardtest.GetThumbnailFrameFile(context.Background()); err != nil || frame == nil {
+	if frame, err := cardtest.GetThumbnailFrameFile(t.Context()); err != nil || frame == nil {
 		t.Fatalf("Expected to get card thumbnail frame file, got frame: %v, error: %v", frame, err)
 	}
 	if cardtest.GetThumbnailFrameURL() != "https://bestdori.com/res/image/card-4.png" {
@@ -292,7 +291,7 @@ func TestGetCardById(t *testing.T) {
 
 func TestGetCardTitles(t *testing.T) {
 	client := NewApi(nil)
-	cardsMap, err := client.InitCards(context.Background())
+	cardsMap, err := client.InitCards(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize cards: %v", err)
 	}
@@ -312,5 +311,21 @@ func TestGetCardTitles(t *testing.T) {
 			}
 			t.Fatal("Expected to find card title '日菜抽中的大奖' for ID '947', but did not")
 		}
+	}
+	t.Fatal("Expected to find card title for ID '947', but did not")
+}
+
+func TestGetCardStats(t *testing.T) {
+	client := NewApi(nil)
+	card, err := client.GetCard(t.Context(), "1388")
+	if err != nil {
+		t.Fatalf("Failed to get card: %v", err)
+	}
+	if card == nil {
+		t.Fatal("Expected card to be non-nil")
+	}
+	_, ok := card.Stats.Levels[60]
+	if !ok {
+		t.Fatal("Expected card stats to be found")
 	}
 }

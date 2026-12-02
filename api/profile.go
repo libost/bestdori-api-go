@@ -1,14 +1,18 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
+	"strconv"
 )
 
 var (
@@ -23,6 +27,7 @@ type UserProfile struct {
 
 // Profile uses RLE.
 type Profile struct {
+	api  *Api
 	Data struct {
 		Cards CardsProfile `json:"cards"`
 		Items ItemsProfile `json:"items"`
@@ -76,6 +81,9 @@ func (a *Api) GetUserProfile(ctx context.Context) (*UserProfile, error) {
 	var userProfile UserProfile
 	if err = json.UnmarshalRead(resp.Body, &userProfile); err != nil {
 		return nil, err
+	}
+	for i := range userProfile.Profiles {
+		userProfile.Profiles[i].api = a
 	}
 	return &userProfile, nil
 }
@@ -175,6 +183,7 @@ func (a *Api) UploadUserProfile(ctx context.Context, userProfile *UserProfile) e
 }
 
 type SanitizedUserProfile struct {
+	api    *Api
 	Name   string     `json:"name"`
 	Server Region     `json:"server"`
 	Cards  []CardInfo `json:"cards"`
@@ -192,19 +201,29 @@ type CardInfo struct {
 }
 
 type ItemInfo struct {
-	PoppinParty     [7]int  `json:"PoppinParty"`
-	Afterglow       [7]int  `json:"Afterglow"`
-	HelloHappyWorld [7]int  `json:"HelloHappyWorld"`
-	PastelPalettes  [7]int  `json:"PastelPalettes"`
-	Roselia         [7]int  `json:"Roselia"`
-	RaiseASuilen    [7]int  `json:"RaiseASuilen"`
-	Morfonica       [7]int  `json:"Morfonica"`
-	MyGO            [7]int  `json:"MyGO"`
-	Everyone        [7]int  `json:"Everyone"`
-	Magazine        [3]int  `json:"Magazine"`
-	Plaza           [4]int  `json:"Plaza"`
-	Menu            [4]int  `json:"Menu"`
-	Potentials      [40]int `json:"potentials"`
+	// level 0 is 2%, every level is 0.5% more, so level 7 is 5.5%.
+	// but for the last 2 items, level 0 is 6%, every level is 1% more, so level 7 is 13%
+	PoppinParty     [7]int `json:"PoppinParty"`
+	Afterglow       [7]int `json:"Afterglow"`
+	HelloHappyWorld [7]int `json:"HelloHappyWorld"`
+	PastelPalettes  [7]int `json:"PastelPalettes"`
+	Roselia         [7]int `json:"Roselia"`
+	RaiseASuilen    [7]int `json:"RaiseASuilen"`
+	Morfonica       [7]int `json:"Morfonica"`
+	MyGO            [7]int `json:"MyGO"`
+	// level 0 is 1%, every level is 0.25% more, so level 7 is 2.75%.
+	// But for the last 2 items, level 0 is 3%, every level is 0.5% more, so level 7 is 6.5%
+	Everyone [7]int `json:"Everyone"`
+	// level 0 is 8%, every level is 2% more, so level 7 is 22%.
+	// order: performance, technique, visual
+	Magazine [3]int `json:"Magazine"`
+	// level 0 is 2%, every level is 2% more, so level 7 is 16%.
+	// order: powerful, cool, happy, pure
+	Plaza [4]int `json:"Plaza"`
+	// level 0 is 2%, every level is 2% more, so level 7 is 16%.
+	// order: powerful, cool, happy, pure
+	Menu       [4]int  `json:"Menu"`
+	Potentials [40]int `json:"potentials"`
 }
 
 // Sanitize processes the Profile data and returns a SanitizedUserProfile with structured card information.
@@ -318,6 +337,7 @@ func (p *Profile) Sanitize() (*SanitizedUserProfile, error) {
 		return nil, fmt.Errorf("decode Potentials items: %w", err)
 	}
 	copy(result.Items.Potentials[:], potentials)
+	result.api = p.api
 	return result, nil
 }
 
@@ -415,4 +435,142 @@ type Team struct {
 	BandItem      int      `json:"band_item"`
 	AttrItem      string   `json:"attr_item"`
 	ParameterItem string   `json:"parameter_item"`
+}
+
+type EventLiveOpts struct {
+	LiveType  Live             `json:"live_type"`
+	RoomType  Room             `json:"room_type"`
+	AvgPower  int              `json:"avg_power"`
+	LastSkill int              `json:"last_skill"`
+	Team      [4]EventLiveTeam `json:"team"`
+}
+
+type EventLiveTeam struct {
+	Skill string `json:"skill"`
+	Level int    `json:"level"`
+}
+
+type Live string
+
+const (
+	LiveFreelance Live = "freelance"
+	LiveCoop      Live = "coop"
+	LiveTogether  Live = "together"
+)
+
+func (l *Live) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	*l = Live(s)
+	return nil
+}
+
+func (l Live) MarshalJSON() ([]byte, error) {
+	return json.Marshal(string(l))
+}
+
+func (l Live) String() string {
+	return string(l)
+}
+
+type Room string
+
+const (
+	RoomFreelance Room = "freelance"
+	RoomRegular   Room = "regular"
+	RoomGrand     Room = "grand"
+	RoomLegend    Room = "legend"
+)
+
+func (r *Room) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	*r = Room(s)
+	return nil
+}
+
+func (r Room) MarshalJSON() ([]byte, error) {
+	return json.Marshal(string(r))
+}
+
+func (r Room) String() string {
+	return string(r)
+}
+
+// GetEventPlan selects five distinct characters by total basic event bonus, then by
+// total raw stats at the owned cards' levels. The basic bonus adds character and
+// attribute percentages plus the event's extra point percentage for matching both.
+// Other bonuses, items and skills are not modeled. Team contains card IDs in rank
+// order (lower ID breaks ties), not skill activation order. songID and opts are
+// reserved for future live scoring; this method does not predict event points.
+func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string, songID string, opts EventLiveOpts) (*EventPlan, error) {
+	event, err := s.api.GetEvent(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	if event == nil {
+		return nil, fmt.Errorf("event %s not found", eventID)
+	}
+	charBonuses := make(map[int]int, len(event.Characters))
+	for _, char := range event.Characters {
+		id, err := char.CharacterID.Int()
+		if err != nil {
+			return nil, err
+		}
+		charBonuses[id] = char.Percent
+	}
+	attr, attrBonus := event.GetAttribute()
+	type candidate struct{ id, bonus, power int }
+	rank := func(a, b candidate) int {
+		return cmp.Or(cmp.Compare(b.bonus, a.bonus), cmp.Compare(b.power, a.power), cmp.Compare(a.id, b.id))
+	}
+	// Scores are additive, so replacing a character's card with its best one cannot hurt the team.
+	best := make(map[int]candidate)
+	cardMap, err := s.api.InitCards(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, card := range s.Cards {
+		summary, err := cardMap.GetCard(strconv.Itoa(card.ID))
+		if err != nil {
+			return nil, err
+		}
+		if attr != "" && attr != summary.GetAttribute() {
+			continue
+		}
+
+		detail, err := s.api.GetCard(ctx, strconv.Itoa(card.ID))
+		if err != nil {
+			return nil, err
+		}
+		stats, ok := detail.Stats.Levels[card.Level]
+		if !ok {
+			return nil, fmt.Errorf("card %d has no stats for level %d", card.ID, card.Level)
+		}
+		bonus, charMatch := charBonuses[detail.CharacterID]
+		if attr != "" && attr == detail.GetAttribute() {
+			bonus += attrBonus
+			if charMatch {
+				bonus += event.EventAttributeAndCharacterBonus.PointPercent
+			}
+		}
+		c := candidate{card.ID, bonus, stats.Performance + stats.Technique + stats.Visual}
+		if prev, ok := best[detail.CharacterID]; !ok || rank(c, prev) < 0 {
+			best[detail.CharacterID] = c
+		}
+	}
+	const teamSize = 5
+	if len(best) < teamSize {
+		return nil, fmt.Errorf("need %d distinct characters, got %d", teamSize, len(best))
+	}
+	members := slices.SortedFunc(maps.Values(best), rank)
+	plan := &EventPlan{EventID: eventID, Region: s.Server, Team: make([]string, teamSize)}
+	for i, member := range members[:teamSize] {
+		plan.Team[i] = strconv.Itoa(member.id)
+	}
+	return plan, nil
 }

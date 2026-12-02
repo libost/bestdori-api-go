@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"slices"
 	"testing"
 )
@@ -9,14 +8,14 @@ import (
 func TestGetCharacterById(t *testing.T) {
 	client := NewApi(nil)
 	// Initialize characters first
-	characters, err := client.InitCharacters(context.Background())
+	characters, err := client.InitCharacters(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize characters: %v", err)
 	}
 	if characters == nil {
 		t.Fatal("Expected characters, got nil")
 	}
-	if err = characters.UpdateCharacters(context.Background()); err != nil {
+	if err = characters.UpdateCharacters(t.Context()); err != nil {
 		t.Fatalf("Failed to update characters: %v", err)
 	}
 	sayo, err := characters.GetCharacter("22")
@@ -38,14 +37,14 @@ func TestGetCharacterById(t *testing.T) {
 	if sayo.GetCharacterType() != "unique" {
 		t.Fatalf("Expected character type 'unique', got '%s'", sayo.GetCharacterType())
 	}
-	bandlogo, err := sayo.GetBandLogoFile(context.Background())
+	bandlogo, err := sayo.GetBandLogoFile(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get character band logo file: %v", err)
 	}
 	if bandlogo == nil {
 		t.Fatal("Expected character band logo file, got nil or empty")
 	}
-	bandname, err := sayo.GetBandName(context.Background(), RegionCN)
+	bandname, err := sayo.GetBandName(t.Context(), RegionCN)
 	if err != nil {
 		t.Fatalf("Failed to get character band name: %v", err)
 	}
@@ -78,7 +77,7 @@ func TestGetCharacterById(t *testing.T) {
 	if chu2.GetCharacterNickname(RegionJP) != "チュチュ" {
 		t.Fatalf("Expected character nickname 'チュチュ', got '%s'", chu2.GetCharacterNickname(RegionJP))
 	}
-	sayod, err := client.GetCharacter(context.Background(), "22")
+	sayod, err := client.GetCharacter(t.Context(), "22")
 	if err != nil {
 		t.Fatalf("Failed to get character by ID: %v", err)
 	}
@@ -93,7 +92,7 @@ func TestGetCharacterById(t *testing.T) {
 func TestGetCharacterNames(t *testing.T) {
 	client := NewApi(nil)
 
-	charMap, err := client.InitCharacters(context.Background())
+	charMap, err := client.InitCharacters(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize characters: %v", err)
 	}

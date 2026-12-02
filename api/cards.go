@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -94,8 +95,67 @@ type Card struct {
 			Probability float64 `json:"probability"`
 		} `json:"gacha"`
 	} `json:"source"`
-	Type  string                   `json:"type"`
-	Stats map[string]CardStatValue `json:"stats"`
+	Type  string `json:"type"`
+	Stats Stat   `json:"stat"`
+}
+
+type Attribute struct {
+	Performance int `json:"performance"`
+	Technique   int `json:"technique"`
+	Visual      int `json:"visual"`
+}
+
+type Training struct {
+	LevelLimit int `json:"levelLimit"`
+	Attribute
+}
+
+type Stat struct {
+	Levels   map[int]Attribute `json:"-"`
+	Episodes []Attribute       `json:"episodes"`
+	Training *Training         `json:"training,omitempty"`
+}
+
+func (s *Stat) UnmarshalJSON(data []byte) error {
+	type Alias Stat
+	if err := json.Unmarshal(data, (*Alias)(s)); err != nil {
+		return err
+	}
+
+	var rawMap map[string]jsontext.Value
+	if err := json.Unmarshal(data, &rawMap); err != nil {
+		return err
+	}
+
+	s.Levels = make(map[int]Attribute)
+	for k, v := range rawMap {
+		if k == "episodes" || k == "training" {
+			continue
+		}
+		if lvl, err := strconv.Atoi(k); err == nil {
+			var attr Attribute
+			if err := json.Unmarshal(v, &attr); err != nil {
+				return fmt.Errorf("parse level %s failed: %w", k, err)
+			}
+			s.Levels[lvl] = attr
+		}
+	}
+
+	return nil
+}
+
+func (s Stat) MarshalJSON() ([]byte, error) {
+	out := make(map[string]any, len(s.Levels)+2)
+	for lvl, attr := range s.Levels {
+		out[strconv.Itoa(lvl)] = attr
+	}
+	if s.Episodes != nil {
+		out["episodes"] = s.Episodes
+	}
+	if s.Training != nil {
+		out["training"] = s.Training
+	}
+	return json.Marshal(out)
 }
 
 // InitCards returns a pointer to a CardsMap containing all cards from the API. It initializes the api field for each card in the map.

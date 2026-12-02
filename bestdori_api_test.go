@@ -1,7 +1,6 @@
 package bestdoriapigo
 
 import (
-	"context"
 	"net/http"
 	"os"
 	"testing"
@@ -23,7 +22,7 @@ func TestNewClientWithLogin(t *testing.T) {
 	if os.Getenv("BESTDORI_API_USER") == "" || os.Getenv("BESTDORI_API_PSK") == "" {
 		t.Skip("Environment variables BESTDORI_API_USER and BESTDORI_API_PSK are not set")
 	}
-	client, err := NewClientWithLogin(context.TODO(), nil, os.Getenv("BESTDORI_API_USER"), os.Getenv("BESTDORI_API_PSK"))
+	client, err := NewClientWithLogin(t.Context(), nil, os.Getenv("BESTDORI_API_USER"), os.Getenv("BESTDORI_API_PSK"))
 	if err != nil {
 		t.Fatalf("NewClientWithLogin returned an error: %v", err)
 	}

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"math"
 	"slices"
 	"testing"
@@ -10,14 +9,14 @@ import (
 func TestGetSongById(t *testing.T) {
 	client := NewApi(nil)
 	// Initialize songs first
-	songs, err := client.InitSongs(context.Background())
+	songs, err := client.InitSongs(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize songs: %v", err)
 	}
 	if songs == nil {
 		t.Fatal("Expected songs, got nil")
 	}
-	if err = songs.UpdateSongs(context.Background()); err != nil {
+	if err = songs.UpdateSongs(t.Context()); err != nil {
 		t.Fatalf("Failed to update songs: %v", err)
 	}
 	sos, err := songs.GetSong("306")
@@ -33,25 +32,25 @@ func TestGetSongById(t *testing.T) {
 	if !sos.IsPlayable(RegionCN) {
 		t.Fatal("Expected song to be playable in CN region")
 	}
-	if bandlogo, err := sos.GetBandLogoFile(context.Background()); err == nil || bandlogo != nil {
+	if bandlogo, err := sos.GetBandLogoFile(t.Context()); err == nil || bandlogo != nil {
 		t.Fatalf("Expected no band logo file for song, got bandlogo: %v, error: %v", bandlogo, err)
 	}
 	if sos.GetBandLogoURL() != "" {
 		t.Fatalf("Expected no band logo URL for song, got '%s'", sos.GetBandLogoURL())
 	}
-	if bandname, err := sos.GetBandName(context.Background(), RegionCN); bandname != "RAISE A SUILEN×友希那" || err != nil {
+	if bandname, err := sos.GetBandName(t.Context(), RegionCN); bandname != "RAISE A SUILEN×友希那" || err != nil {
 		t.Fatalf("Expected band name 'RAISE A SUILEN×友希那' or error is nil, got '%s', error: %v", bandname, err)
 	}
 	if sos.GetCloseTime(RegionCN).UnixMilli() != 4133908800000 {
 		t.Fatalf("Expected close time 4133908800000 for song, got %d", sos.GetCloseTime(RegionCN).UnixMilli())
 	}
-	if bannerfile, err := sos.GetCoverImageFile(context.Background(), RegionCN, SongThumbnailTypeJacket); err != nil || bannerfile == nil {
+	if bannerfile, err := sos.GetCoverImageFile(t.Context(), RegionCN, SongThumbnailTypeJacket); err != nil || bannerfile == nil {
 		t.Fatalf("Expected cover image file for song, got bannerfile: %v, error: %v", bannerfile, err)
 	}
 	if sos.GetCoverImageURL(RegionCN, SongThumbnailTypeJacket) != "https://bestdori.com/assets/cn/musicjacket/musicjacket310_rip/assets-star-forassetbundle-startapp-musicjacket-musicjacket310-306_savior_of_song-jacket.png" {
 		t.Fatalf("Expected cover image URL 'https://bestdori.com/assets/cn/musicjacket/musicjacket310_rip/assets-star-forassetbundle-startapp-musicjacket-musicjacket310-306_savior_of_song-jacket.png', got '%s'", sos.GetCoverImageURL(RegionCN, SongThumbnailTypeJacket))
 	}
-	if lowresfile, err := sos.GetCoverImageFile(context.Background(), RegionCN, SongThumbnailTypeBanner); err != nil || lowresfile == nil {
+	if lowresfile, err := sos.GetCoverImageFile(t.Context(), RegionCN, SongThumbnailTypeBanner); err != nil || lowresfile == nil {
 		t.Fatalf("Expected cover image file for song, got lowresfile: %v, error: %v", lowresfile, err)
 	}
 	if sos.GetCoverImageURL(RegionCN, SongThumbnailTypeBanner) != "https://bestdori.com/assets/cn/musicjacket/musicjacket310_rip/assets-star-forassetbundle-startapp-musicjacket-musicjacket310-306_savior_of_song-thumb.png" {
@@ -72,7 +71,7 @@ func TestGetSongById(t *testing.T) {
 	if sos.GetPublishTime(RegionCN).UnixMilli() != 1622178000000 {
 		t.Fatalf("Expected publish time 1622178000000 for song, got %d", sos.GetPublishTime(RegionCN).UnixMilli())
 	}
-	if songFile, err := sos.GetSongFile(context.Background(), RegionCN); err != nil || songFile == nil {
+	if songFile, err := sos.GetSongFile(t.Context(), RegionCN); err != nil || songFile == nil {
 		t.Fatalf("Expected song file for song, got songFile: %v, error: %v", songFile, err)
 	}
 	if sos.GetSongURL(RegionCN) != "https://bestdori.com/assets/cn/sound/bgm306_rip/bgm306.mp3" {
@@ -84,17 +83,17 @@ func TestGetSongById(t *testing.T) {
 	if sos.GetType() != "anime" {
 		t.Fatalf("Expected song type 'anime', got '%s'", sos.GetType())
 	}
-	if chart, err := sos.GetChart(context.Background(), DifficultyExpert); err != nil || chart == nil {
+	if chart, err := sos.GetChart(t.Context(), DifficultyExpert); err != nil || chart == nil {
 		t.Fatalf("Expected chart for song, got chart: %v, error: %v", chart, err)
 	}
-	m1, err := sos.GetSongMetaFactors(context.Background(), DifficultyExpert, "7")
+	m1, err := sos.GetSongMetaFactors(t.Context(), DifficultyExpert, "7")
 	if err != nil {
 		t.Fatalf("Failed to get song meta factors: %v", err)
 	}
 	if m1 == nil {
 		t.Fatal("Expected song meta factors, got nil")
 	}
-	meta, err := client.InitSongMeta(context.Background())
+	meta, err := client.InitSongMeta(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize song meta: %v", err)
 	}
@@ -126,7 +125,7 @@ func TestGetSongById(t *testing.T) {
 	if math.Round(m.SkillReliance(true)*100) != 60 {
 		t.Fatalf("Expected skill reliance 60, got %f", m.SkillReliance(true))
 	}
-	sosd, err := sos.GetSong(context.Background())
+	sosd, err := sos.GetSong(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get song details: %v", err)
 	}
@@ -149,13 +148,13 @@ func TestGetSongById(t *testing.T) {
 	if sosd.GetArranger(RegionCN) != "菊田大介（Elements Garden）" {
 		t.Fatalf("Expected arranger '菊田大介（Elements Garden）', got '%s'", sosd.GetArranger(RegionCN))
 	}
-	if bandlogo, err := sosd.GetBandLogoFile(context.Background()); err == nil || bandlogo != nil {
+	if bandlogo, err := sosd.GetBandLogoFile(t.Context()); err == nil || bandlogo != nil {
 		t.Fatalf("Expected no band logo file for song details, got bandlogo: %v, error: %v", bandlogo, err)
 	}
 	if sosd.GetBandLogoURL() != "" {
 		t.Fatalf("Expected no band logo URL for song details, got '%s'", sosd.GetBandLogoURL())
 	}
-	if bandname, err := sosd.GetBandName(context.Background(), RegionCN); bandname != "RAISE A SUILEN×友希那" || err != nil {
+	if bandname, err := sosd.GetBandName(t.Context(), RegionCN); bandname != "RAISE A SUILEN×友希那" || err != nil {
 		t.Fatalf("Expected band name 'RAISE A SUILEN×友希那' or error is nil, got '%s', error: %v", bandname, err)
 	}
 	if sosd.GetCloseTime(RegionCN).UnixMilli() != 4133908800000 {
@@ -164,19 +163,19 @@ func TestGetSongById(t *testing.T) {
 	if sosd.GetCoverImageURL(RegionCN, SongThumbnailTypeJacket) != "https://bestdori.com/assets/cn/musicjacket/musicjacket310_rip/assets-star-forassetbundle-startapp-musicjacket-musicjacket310-306_savior_of_song-jacket.png" {
 		t.Fatalf("Expected cover image URL 'https://bestdori.com/assets/cn/musicjacket/musicjacket310_rip/assets-star-forassetbundle-startapp-musicjacket-musicjacket310-306_savior_of_song-jacket.png', got '%s'", sosd.GetCoverImageURL(RegionCN, SongThumbnailTypeJacket))
 	}
-	if bannerfile, err := sosd.GetCoverImageFile(context.Background(), RegionCN, SongThumbnailTypeBanner); err != nil || bannerfile == nil {
+	if bannerfile, err := sosd.GetCoverImageFile(t.Context(), RegionCN, SongThumbnailTypeBanner); err != nil || bannerfile == nil {
 		t.Fatalf("Expected cover image file for song details, got bannerfile: %v, error: %v", bannerfile, err)
 	}
 	if sosd.GetCoverImageURL(RegionCN, SongThumbnailTypeBanner) != "https://bestdori.com/assets/cn/musicjacket/musicjacket310_rip/assets-star-forassetbundle-startapp-musicjacket-musicjacket310-306_savior_of_song-thumb.png" {
 		t.Fatalf("Expected cover image URL 'https://bestdori.com/assets/cn/musicjacket/musicjacket310_rip/assets-star-forassetbundle-startapp-musicjacket-musicjacket310-306_savior_of_song-thumb.png', got '%s'", sosd.GetCoverImageURL(RegionCN, SongThumbnailTypeBanner))
 	}
-	if lowresfile, err := sosd.GetCoverImageFile(context.Background(), RegionCN, SongThumbnailTypeBanner); err != nil || lowresfile == nil {
+	if lowresfile, err := sosd.GetCoverImageFile(t.Context(), RegionCN, SongThumbnailTypeBanner); err != nil || lowresfile == nil {
 		t.Fatalf("Expected cover image file for song details, got lowresfile: %v, error: %v", lowresfile, err)
 	}
 	if sosd.GetPublishTime(RegionCN).UnixMilli() != 1622178000000 {
 		t.Fatalf("Expected publish time 1622178000000 for song details, got %d", sosd.GetPublishTime(RegionCN).UnixMilli())
 	}
-	if songFile, err := sosd.GetSongFile(context.Background(), RegionCN); err != nil || songFile == nil {
+	if songFile, err := sosd.GetSongFile(t.Context(), RegionCN); err != nil || songFile == nil {
 		t.Fatalf("Expected song file for song details, got songFile: %v, error: %v", songFile, err)
 	}
 	if sosd.GetSongURL(RegionCN) != "https://bestdori.com/assets/cn/sound/bgm306_rip/bgm306.mp3" {
@@ -217,13 +216,13 @@ func TestGetSongById(t *testing.T) {
 	if sosd.GetPublishTime(RegionCN).UnixMilli() != 1622178000000 {
 		t.Fatalf("Expected publish time 1622178000000 for song details, got %d", sosd.GetPublishTime(RegionCN).UnixMilli())
 	}
-	if songFile, err := sosd.GetSongFile(context.Background(), RegionCN); err != nil || songFile == nil {
+	if songFile, err := sosd.GetSongFile(t.Context(), RegionCN); err != nil || songFile == nil {
 		t.Fatalf("Expected song file for song details, got songFile: %v, error: %v", songFile, err)
 	}
 	if sosd.GetSongURL(RegionCN) != "https://bestdori.com/assets/cn/sound/bgm306_rip/bgm306.mp3" {
 		t.Fatalf("Expected song URL 'https://bestdori.com/assets/cn/sound/bgm306_rip/bgm306.mp3', got '%s'", sosd.GetSongURL(RegionCN))
 	}
-	if m, err := sosd.GetSongMetaFactors(context.Background(), DifficultyExpert, "7"); err != nil || m == nil {
+	if m, err := sosd.GetSongMetaFactors(t.Context(), DifficultyExpert, "7"); err != nil || m == nil {
 		t.Fatalf("Expected song meta factors for song details, got metaFactors: %v, error: %v", m, err)
 	}
 	if sosd.GetTitle(RegionCN) != "SAVIOR OF SONG" {
@@ -235,10 +234,10 @@ func TestGetSongById(t *testing.T) {
 	if sosd.GetComposer(RegionCN) != "MY FIRST STORY" {
 		t.Fatalf("Expected composer 'MY FIRST STORY', got '%s'", sosd.GetComposer(RegionCN))
 	}
-	if chart, err := sosd.GetChart(context.Background(), DifficultyExpert); err != nil || chart == nil {
+	if chart, err := sosd.GetChart(t.Context(), DifficultyExpert); err != nil || chart == nil {
 		t.Fatalf("Expected chart for song details, got chart: %v, error: %v", chart, err)
 	}
-	sia, err := client.GetSong(context.Background(), "245")
+	sia, err := client.GetSong(t.Context(), "245")
 	if err != nil {
 		t.Fatalf("Failed to get song by ID: %v", err)
 	}
@@ -252,7 +251,7 @@ func TestGetSongById(t *testing.T) {
 
 func TestGetSongTitles(t *testing.T) {
 	client := NewApi(nil)
-	songs, err := client.InitSongs(context.Background())
+	songs, err := client.InitSongs(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to initialize songs: %v", err)
 	}

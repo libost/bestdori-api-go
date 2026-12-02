@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/json/v2"
 	"testing"
 )
@@ -38,14 +37,14 @@ func TestGetRecentLoginBonusForRegionParsesLoginBonuses(t *testing.T) {
 func TestGetRecentByRegion(t *testing.T) {
 	client := NewApi(nil)
 	// Get recent data first
-	recent, err := client.GetRecent(context.Background())
+	recent, err := client.GetRecent(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when getting recent data, got error: %v", err)
 	}
 	if recent == nil {
 		t.Fatal("Expected recent data to be non-empty")
 	}
-	if err = recent.UpdateRecent(context.Background()); err != nil {
+	if err = recent.UpdateRecent(t.Context()); err != nil {
 		t.Fatalf("Expected no error when updating recent data, got error: %v", err)
 	}
 	if len(recent.GetRecentEventsForRegion(RegionCN)) == 0 {
@@ -54,7 +53,7 @@ func TestGetRecentByRegion(t *testing.T) {
 	if len(recent.GetRecentEventsForRegion(RegionKR)) != 0 {
 		t.Fatal("Expected recent events for region KR to be empty")
 	}
-	if event, err := recent.GetRecentEventsForRegion(RegionCN)[0].GetEvent(context.Background()); err != nil || event == nil {
+	if event, err := recent.GetRecentEventsForRegion(RegionCN)[0].GetEvent(t.Context()); err != nil || event == nil {
 		t.Fatalf("Expected to get event for recent event in region CN, got event: %v, error: %v", event, err)
 	}
 	if len(recent.GetRecentGachasForRegion(RegionCN)) == 0 {
@@ -63,7 +62,7 @@ func TestGetRecentByRegion(t *testing.T) {
 	if len(recent.GetRecentGachasForRegion(RegionKR)) != 0 {
 		t.Fatal("Expected recent gachas for region KR to be empty")
 	}
-	if gacha, err := recent.GetRecentGachasForRegion(RegionCN)[0].GetGacha(context.Background()); err != nil || gacha == nil {
+	if gacha, err := recent.GetRecentGachasForRegion(RegionCN)[0].GetGacha(t.Context()); err != nil || gacha == nil {
 		t.Fatalf("Expected to get gacha for recent gacha in region CN, got gacha: %v, error: %v", gacha, err)
 	}
 	if len(recent.GetRecentLoginBonusForRegion(RegionKR)) != 0 {
@@ -75,13 +74,13 @@ func TestGetRecentByRegion(t *testing.T) {
 	if len(recent.GetRecentSongsForRegion(RegionKR)) != 0 {
 		t.Fatal("Expected recent songs for region KR to be empty")
 	}
-	if song, err := recent.GetRecentSongsForRegion(RegionCN)[0].GetSong(context.Background()); err != nil || song == nil {
+	if song, err := recent.GetRecentSongsForRegion(RegionCN)[0].GetSong(t.Context()); err != nil || song == nil {
 		t.Fatalf("Expected to get song for recent song in region CN, got song: %v, error: %v", song, err)
 	}
-	if songd, err := recent.GetRecentSongsForRegion(RegionCN)[0].GetSong(context.Background()); err != nil || songd == nil {
+	if songd, err := recent.GetRecentSongsForRegion(RegionCN)[0].GetSong(t.Context()); err != nil || songd == nil {
 		t.Fatalf("Expected to get song details for recent song in region CN, got song details: %v, error: %v", songd, err)
 	}
-	lb, err := recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetLoginBonus(context.Background())
+	lb, err := recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetLoginBonus(t.Context())
 	if err != nil || lb == nil {
 		t.Fatalf("Expected to get login bonus for recent login bonus in region EN, got login bonus: %v, error: %v", lb, err)
 	}
@@ -94,7 +93,7 @@ func TestGetRecentByRegion(t *testing.T) {
 	if recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetStartTime(RegionEN).IsZero() {
 		t.Fatalf("Expected recent login bonus start time to be non-zero, got '%s'", recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetStartTime(RegionEN))
 	}
-	if lb, err := recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetLoginBonus(context.Background()); err != nil || lb == nil {
+	if lb, err := recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetLoginBonus(t.Context()); err != nil || lb == nil {
 		t.Fatalf("Expected to get login bonus type for recent login bonus in region EN, got login bonus type: %v, error: %v", lb, err)
 	}
 }
