@@ -1,8 +1,13 @@
 package api
 
 import (
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -228,4 +233,128 @@ func TestEventPlanWithProfile(t *testing.T) {
 		}
 	}
 	t.Skip("No profile with card data found to test GetEventPlan")
+}
+
+func TestProfileAreaItemOwnershipRoundTrip(t *testing.T) {
+	var profile Profile
+	if err := json.Unmarshal([]byte(`{"data":{"items":{"Magazine":[1,0,2,null]}}}`), &profile); err != nil {
+		t.Fatal(err)
+	}
+	got, err := profile.Sanitize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if levels := got.Items.areaItemLevelMap(); !reflect.DeepEqual(levels, map[int]int{80: 0}) {
+		t.Fatalf("owned items = %v, want only level-one Movie Magazine", levels)
+	}
+	raw, err := got.Desanitize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(raw.Data.Items.Magazine)
+	if err != nil || string(encoded) != `[1,0,2,null]` {
+		t.Fatalf("encoded magazine = %s, %v; want [1,0,2,null]", encoded, err)
+	}
+}
+
+type eventPlanTransport func(*http.Request) (*http.Response, error)
+
+func (f eventPlanTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestGetEventPlanWithAreaItems(t *testing.T) {
+	cards := make(map[string]any)
+	for i, card := range []struct {
+		character int
+		attribute string
+		p, t      int
+	}{
+		{1, "cool", 0, 100}, {1, "cool", 99, 0}, {2, "cool", 30, 0}, {3, "cool", 30, 0},
+		{4, "cool", 28, 0}, {5, "cool", 10, 0}, {6, "cool", 20, 0}, {7, "pure", 9999, 0},
+	} {
+		cards[fmt.Sprint(i+1)] = map[string]any{
+			"characterId": card.character, "attribute": card.attribute,
+			"stat": map[string]Attribute{"1": {Performance: card.p, Technique: card.t}},
+		}
+	}
+	cardJSON, err := json.Marshal(cards)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// References from the public Bestdori master: JP Lv.1 Foot Bath and Acai Bowl each grant 2%;
+	// Everyone's Mic grants 1%, and Movie Magazine grants 8% Performance.
+	// Reduced level caps and an unavailable item exercise the regional lookup.
+	master := `{
+		"2":{"level":[1],"targetAttributes":["cool","pure"],"targetBandIds":[2],"performance":{"1":[2]},"technique":{"1":[2]},"visual":{"1":[2]}},
+		"66":{"level":[1],"targetAttributes":["cool"],"targetBandIds":[1,2],"performance":{"1":[2]},"technique":{"1":[2]},"visual":{"1":[2]}},
+		"57":{"level":[1],"targetAttributes":["cool"],"targetBandIds":[1,2],"performance":{"1":[2]},"technique":{"1":[2]},"visual":{"1":[2]}},
+		"73":{"level":[1],"targetAttributes":["cool","pure"],"targetBandIds":[1,2],"performance":{"1":[1]},"technique":{"1":[1]},"visual":{"1":[1]}},
+		"80":{"level":[1],"targetAttributes":["cool","pure"],"targetBandIds":[1,2],"performance":{"1":[8]},"technique":{"1":[0]},"visual":{"1":[0]}},
+		"81":{"level":[1],"targetAttributes":["cool","pure"],"targetBandIds":[1,2],"performance":{"1":[0]},"technique":{"1":[8]},"visual":{"1":[0]}},
+		"97":{"level":[null]}
+	}`
+	responses := map[string]string{
+		"https://bestdori.com/api/events/123.json": `{"attributes":[{"attribute":"cool","percent":10}],"characters":[{"characterId":5,"percent":20}]}`,
+		cardsURL: string(cardJSON), areaItemsURL: master,
+		charactersURL: `{"1":{"bandId":1},"2":{"bandId":2},"3":{"bandId":2},"4":{"bandId":2},"5":{"bandId":2},"6":{"bandId":2}}`,
+	}
+	calls := make(map[string]int)
+	var profile Profile
+	if err := json.Unmarshal([]byte(`{"data":{"items":{"Afterglow":[1,0,6,null],"Everyone":[1,0,6,null],"Plaza":[1,null,1,0,2,null],"Menu":[1,null,1,7,2,null],"Magazine":[2,0,1,null],"MyGO":[1,0,6,null]}}}`), &profile); err != nil {
+		t.Fatal(err)
+	}
+	ids := []uint16{1, 2, 3, 4, 5, 6, 7, 8}
+	profile.Data.Cards.Ids = encodeUserProfile(ids)
+	profile.Data.Cards.Levels = []int{len(ids), 1}
+	profile.api = NewApi(&http.Client{Transport: eventPlanTransport(func(req *http.Request) (*http.Response, error) {
+		url := req.URL.String()
+		calls[url]++
+		body, ok := responses[url]
+		if !ok {
+			return nil, fmt.Errorf("unexpected request: %s", url)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})})
+	sanitized, err := profile.Sanitize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := sanitized.GetEventPlan(t.Context(), "123", "", EventLiveOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Movie Magazine makes card 2 beat card 1; the event bonus keeps card 6 over card 7.
+	if want := []string{"6", "2", "3", "4", "5"}; !reflect.DeepEqual(got.Team, want) {
+		t.Errorf("team = %v, want %v", got.Team, want)
+	}
+	// Everyone beats Afterglow by 0.01 power even though the Afterglow config is evaluated first.
+	if want := []EquippedAreaItem{{73, 1}, {66, 1}, {57, 1}, {80, 1}}; !reflect.DeepEqual(got.AreaItems, want) {
+		t.Errorf("items = %v, want %v", got.AreaItems, want)
+	}
+	if got.BasePower != 197 || got.BandPower != 222.61 {
+		t.Errorf("base/boosted power = %d/%v, want 197/222.61", got.BasePower, got.BandPower)
+	}
+	for url := range responses {
+		if calls[url] != 1 {
+			t.Errorf("%s fetched %d times, want once", url, calls[url])
+		}
+	}
+
+	profile.Data.Items = ItemsProfile{}
+	sanitized, err = profile.Sanitize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = sanitized.GetEventPlan(t.Context(), "123", "", EventLiveOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"6", "1", "3", "4", "5"}; !reflect.DeepEqual(got.Team, want) {
+		t.Errorf("team without items = %v, want %v", got.Team, want)
+	}
+	if len(got.AreaItems) != 0 || got.BasePower != 198 || got.BandPower != 198 {
+		t.Errorf("unexpected plan without items: %+v", got)
+	}
+	if calls[areaItemsURL] != 1 || calls[charactersURL] != 1 {
+		t.Error("plan without items made extra area item or character requests")
+	}
 }
