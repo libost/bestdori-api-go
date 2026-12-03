@@ -22,6 +22,7 @@ var (
 )
 
 const (
+	areaItemsURL  = "https://bestdori.com/api/areaItems/main.5.json"
 	bandsURL      = "https://bestdori.com/api/bands/all.1.json"
 	cardsURL      = "https://bestdori.com/api/cards/all.5.json"
 	charactersURL = "https://bestdori.com/api/characters/main.3.json"

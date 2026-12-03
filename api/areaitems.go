@@ -9,8 +9,6 @@ import (
 	"slices"
 )
 
-const areaItemsURL = "https://bestdori.com/api/areaItems/main.5.json"
-
 // UnownedAreaItem represents a null level in a Bestdori profile. A stored level of 0 means Lv.1.
 const UnownedAreaItem = -1
 

@@ -273,3 +273,50 @@ func TestGetSongTitles(t *testing.T) {
 		}
 	}
 }
+
+func TestSongChartConversion(t *testing.T) {
+	client := NewApi(nil)
+	sos, err := client.GetSong(t.Context(), "431")
+	if err != nil {
+		t.Fatalf("Failed to get song by ID: %v", err)
+	}
+	if sos == nil {
+		t.Fatal("Expected song, got nil")
+	}
+	chart, err := sos.GetChart(t.Context(), DifficultyExpert)
+	if err != nil {
+		t.Fatalf("Failed to get chart for song: %v", err)
+	}
+	if chart == nil {
+		t.Fatal("Expected chart, got nil")
+	}
+	convertedChart := chart.ConvertToTimedChart()
+	if convertedChart == nil {
+		t.Fatal("Expected converted chart, got nil")
+	}
+	if err := saveChartToFile(*convertedChart, "converted_chart.json"); err != nil {
+		t.Fatalf("Failed to save chart to file: %v", err)
+	}
+	var hasFeverStart, hasFeverEnd bool
+	var skillCount int
+	for _, note := range *convertedChart {
+		if note.Type == "Fever_Start" {
+			hasFeverStart = true
+		}
+		if note.Type == "Fever_End" {
+			hasFeverEnd = true
+		}
+		if note.Skill {
+			skillCount++
+		}
+	}
+	if !hasFeverStart {
+		t.Fatal("Expected converted chart to contain a Fever_Start note, but did not find one")
+	}
+	if !hasFeverEnd {
+		t.Fatal("Expected converted chart to contain a Fever_End note, but did not find one")
+	}
+	if skillCount != 6 {
+		t.Fatalf("Expected converted chart to contain 6 skill notes, but found %d", skillCount)
+	}
+}

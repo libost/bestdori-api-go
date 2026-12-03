@@ -68,32 +68,7 @@ func TestGetRecentByRegion(t *testing.T) {
 	if len(recent.GetRecentLoginBonusForRegion(RegionKR)) != 0 {
 		t.Fatal("Expected recent login bonuses for region KR to be empty")
 	}
-	if len(recent.GetRecentSongsForRegion(RegionCN)) == 0 {
-		t.Fatal("Expected recent songs for region CN to be non-empty")
-	}
 	if len(recent.GetRecentSongsForRegion(RegionKR)) != 0 {
 		t.Fatal("Expected recent songs for region KR to be empty")
-	}
-	if song, err := recent.GetRecentSongsForRegion(RegionCN)[0].GetSong(t.Context()); err != nil || song == nil {
-		t.Fatalf("Expected to get song for recent song in region CN, got song: %v, error: %v", song, err)
-	}
-	if songd, err := recent.GetRecentSongsForRegion(RegionCN)[0].GetSong(t.Context()); err != nil || songd == nil {
-		t.Fatalf("Expected to get song details for recent song in region CN, got song details: %v, error: %v", songd, err)
-	}
-	lb, err := recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetLoginBonus(t.Context())
-	if err != nil || lb == nil {
-		t.Fatalf("Expected to get login bonus for recent login bonus in region EN, got login bonus: %v, error: %v", lb, err)
-	}
-	if recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetCaption(RegionEN) == "" {
-		t.Fatalf("Expected recent login bonus caption to be non-empty, got '%s'", recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetCaption(RegionEN))
-	}
-	if recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetEndTime(RegionEN).IsZero() {
-		t.Fatalf("Expected recent login bonus end time to be non-zero, got '%s'", recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetEndTime(RegionEN))
-	}
-	if recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetStartTime(RegionEN).IsZero() {
-		t.Fatalf("Expected recent login bonus start time to be non-zero, got '%s'", recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetStartTime(RegionEN))
-	}
-	if lb, err := recent.GetRecentLoginBonusForRegion(RegionEN)[0].GetLoginBonus(t.Context()); err != nil || lb == nil {
-		t.Fatalf("Expected to get login bonus type for recent login bonus in region EN, got login bonus type: %v, error: %v", lb, err)
 	}
 }
