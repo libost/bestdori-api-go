@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"time"
 )
@@ -602,15 +603,30 @@ type TimedChartConnection struct {
 //
 // Be aware that the type "Slide" and "Long" are unified into "Slide" in the TimedChart, and the connections of the notes are preserved. The "Fever_Start" and "Fever_End" events are also included in the TimedChart, under the "Fever_Start" and "Fever_End" types.
 func (s *SongChart) ConvertToTimedChart() *TimedChart {
-	var bpm int
+	type tempo struct {
+		beat, milliseconds float64
+		bpm                int
+	}
+	var tempos []tempo
 	for _, note := range *s {
-		if note.Type == "BPM" {
-			bpm = note.Bpm
-			break
+		if note.Type == "BPM" && note.Bpm > 0 {
+			tempos = append(tempos, tempo{beat: note.Beat, bpm: note.Bpm})
 		}
 	}
-	if bpm == 0 {
+	if len(tempos) == 0 {
 		return nil
+	}
+	sort.SliceStable(tempos, func(i, j int) bool { return tempos[i].beat < tempos[j].beat })
+	// Integrate elapsed time across tempo changes before converting individual notes.
+	tempos[0].milliseconds = tempos[0].beat * 60000 / float64(tempos[0].bpm)
+	for i := 1; i < len(tempos); i++ {
+		prev := tempos[i-1]
+		tempos[i].milliseconds = prev.milliseconds + (tempos[i].beat-prev.beat)*60000/float64(prev.bpm)
+	}
+	timeAt := func(beat float64) int64 {
+		i := sort.Search(len(tempos), func(i int) bool { return tempos[i].beat > beat })
+		t := tempos[max(0, i-1)]
+		return int64(t.milliseconds + (beat-t.beat)*60000/float64(t.bpm))
 	}
 	var timedChart TimedChart
 	for _, note := range *s {
@@ -618,7 +634,7 @@ func (s *SongChart) ConvertToTimedChart() *TimedChart {
 			timedChart = append(timedChart, TimedChartSingle{
 				Type:  "Single",
 				Lane:  note.Lane,
-				Time:  int64(float64(note.Beat) * 60000 / float64(bpm)),
+				Time:  timeAt(note.Beat),
 				Flick: note.Flick,
 				Skill: note.Skill,
 			})
@@ -628,7 +644,7 @@ func (s *SongChart) ConvertToTimedChart() *TimedChart {
 			for _, conn := range note.Connections {
 				connections = append(connections, TimedChartConnection{
 					Lane:  conn.Lane,
-					Time:  int64(float64(conn.Beat) * 60000 / float64(bpm)),
+					Time:  timeAt(conn.Beat),
 					Flick: conn.Flick,
 					Skill: conn.Skill,
 				})
@@ -642,13 +658,13 @@ func (s *SongChart) ConvertToTimedChart() *TimedChart {
 			if note.Data == "cmd_fever_start.wav" {
 				timedChart = append(timedChart, TimedChartSingle{
 					Type: "Fever_Start",
-					Time: int64(float64(note.Beat) * 60000 / float64(bpm)),
+					Time: timeAt(note.Beat),
 				})
 			}
 			if note.Data == "cmd_fever_end.wav" {
 				timedChart = append(timedChart, TimedChartSingle{
 					Type: "Fever_End",
-					Time: int64(float64(note.Beat) * 60000 / float64(bpm)),
+					Time: timeAt(note.Beat),
 				})
 			}
 		}
@@ -752,20 +768,6 @@ func comboMod(note int) float64 {
 	}
 }
 
-func (s *Song) smod(region Region, difficulty Difficulty) float64 {
-	difficultyLevel := s.GetDifficulties(region)[difficulty.Idx()]
-	notesCount := s.GetNotesCounts(region)[difficulty.Idx()]
-	return (3.0 + (float64(difficultyLevel)-5)*0.03) / float64(notesCount)
+func songModifier(playLevel, notes int) float64 {
+	return (3.0 + (float64(playLevel)-5)*0.03) / float64(notes)
 }
-
-// the fomula for calculating the note score of a song is:
-//
-// nscore = (basePower * smod * comboMod * fmod * amod * skillMod)
-//
-// where:
-// basePower is the base power of the band,
-// smod is the song modifier, which is calculated based on the difficulty level and notes count of the song
-// comboMod is the combo modifier, which is calculated based on the number of notes hit in a row
-// fmod is the fever modifier, which is 1.0 if fever is not active, and 2.0 if fever is active
-// amod is the accuracy modifier, which is calculated based on the accuracy of the player
-// skillMod is the skill modifier, which is calculated based on the skill activation of the player, default is 1.0, if the skill is 100% score up, then skillMod will be 2.0.

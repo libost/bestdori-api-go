@@ -75,5 +75,28 @@ if err != nil {
 // predictedCutoff 是根据当前数据预测的档线
 ```
 
+## 活动组队与歌曲排名
+
+从 `Profile.Sanitize()` 获得 `profile` 后，可以用指定谱面预测个人得分：
+
+```go
+perfectRate := 0.95
+plan, err := profile.GetEventPlan(ctx, eventID, songID, api.EventLiveOpts{
+    Difficulty:  api.DifficultyExpert,
+    PerfectRate: &perfectRate,
+})
+if err != nil {
+    return err
+}
+for _, row := range plan.Ranking {
+    fmt.Println(row.Team, row.AverageScore, row.MaxAPScore)
+}
+```
+
+传入 `songID` 时，仍按活动属性过滤卡池，且每队必须有五名不同角色。每个卡组仅保留综合力最高的自有道具配置；取综合力前 50 个卡组粗算，只对粗算前 10 个进行逐音符精算。粗算和精算都比较五种队长选择，并按期望平均分、最高 AP 分依次排序。顶层队伍对应榜首，`Team[0]` 为队长。传空 `songID` 时，仍按活动加成、综合力选队，不返回榜单。
+
+- 默认是自由演出、Expert、100% Perfect。设置 `LiveType: api.LiveCoop` 会启用 Fever，需在 `Team` 中指定四位队友的技能：提供 Bestdori 技能 ID `Skill` 和从 1 开始的 `Level`，或直接提供已解析的 `ResolvedSkill`。仅提供 ID 时不会应用队友的卡组条件加成。`LastSkill` 为 `0` 时 Encore 由自己发动，`1`–`4` 对应队友。协力个人分用自身综合力，`AvgPower` 和 `RoomType` 不参与计分。
+- 模型假设全连，只模拟 Perfect 和 Great；血线固定为 1000。逐 Perfect 增幅、部分技能对 Great 的扣分等未建模效果会列在 `UnmodeledSkillEffects` 中。精算只针对入围卡组和已建模规则，不保证找到全卡池最高分，也不预测活动点数。
+
 ## 总结
 在本教程中，我们学习了如何使用 Bestdori API 获取活动数据。我们介绍了如何获取活动列表、访问特定活动的详细信息，以及如何预测活动的档线。通过这些知识，您现在可以进一步探索 Bestdori API 中可用的活动数据，并将其集成到您的应用程序中。

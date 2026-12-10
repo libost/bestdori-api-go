@@ -9,3 +9,6 @@ example_output
 
 # Ignore sanitized profile output files (these files are generated for testing purposes and may contain sensitive information)
 *.json
+
+# Ignore reference markdown files (these files are used for development and have no real use in the project)
+reference

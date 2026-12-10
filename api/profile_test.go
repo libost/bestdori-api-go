@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDecodeUserProfile(t *testing.T) {
@@ -356,5 +358,174 @@ func TestGetEventPlanWithAreaItems(t *testing.T) {
 	}
 	if calls[areaItemsURL] != 1 || calls[charactersURL] != 1 {
 		t.Error("plan without items made extra area item or character requests")
+	}
+	if len(got.Ranking) != 0 {
+		t.Fatal("plan without a song returned a song ranking")
+	}
+}
+
+func TestGetEventPlanSongRanking(t *testing.T) {
+	cards := make(map[string]any)
+	var ids []uint16
+	for id := 1; id <= 56; id++ {
+		character, power, skillID, attr := max(1, id-51), 10_000-id, 1, "cool"
+		if id >= 52 && id <= 55 {
+			character, power = id-50, 30_000
+		}
+		if id >= 49 && id <= 51 {
+			skillID = id - 47
+		}
+		if id == 56 {
+			attr = "pure"
+		}
+		cards[fmt.Sprint(id)] = map[string]any{"characterId": character, "attribute": attr, "skillId": skillID,
+			"stat": map[string]Attribute{"1": {Performance: power}}}
+		ids = append(ids, uint16(id))
+	}
+	cardJSON, err := json.Marshal(cards)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chart := `[{"type":"BPM","beat":0,"bpm":60},{"type":"System","beat":20,"data":"cmd_fever_start.wav"},
+		{"type":"Single","beat":0,"skill":true},{"type":"Single","beat":10,"skill":true},
+		{"type":"Single","beat":20,"skill":true},{"type":"Single","beat":30,"skill":true},
+		{"type":"Single","beat":40,"skill":true},{"type":"Single","beat":50,"skill":true},
+		{"type":"Single","beat":52},{"type":"System","beat":51,"data":"cmd_fever_end.wav"}]`
+	responses := map[string]string{
+		"https://bestdori.com/api/events/123.json": `{"attributes":[{"attribute":"cool","percent":10}]}`,
+		cardsURL:                                string(cardJSON),
+		"https://bestdori.com/api/songs/1.json": `{"difficulty":{"3":{"playLevel":26}}}`,
+		"https://bestdori.com/api/charts/1/expert.json": chart,
+		skillsURL: `{
+			"1":{"duration":[1,3]},
+			"2":{"duration":[1,3],"activationEffect":{"activateEffectTypes":{"score":{"activateEffectValue":[300,100],"activateCondition":"perfect"}}}},
+			"3":{"duration":[1,3],"activationEffect":{"unificationActivateEffectValue":200,"unificationActivateConditionType":"COOL","activateEffectTypes":{
+				"score":{"activateEffectValue":[50,50],"activateCondition":"perfect"},"score_rate_up_with_perfect":{}}}},
+			"4":{"duration":[1,3],"activationEffect":{"activateEffectTypes":{"score":{"activateEffectValue":[900,900],"activateCondition":"good"}}}}
+		}`,
+	}
+	calls := make(map[string]int)
+	profile := Profile{}
+	profile.Data.Cards.Ids = encodeUserProfile(ids)
+	profile.Data.Cards.Levels = []int{len(ids), 1}
+	profile.Data.Cards.Skills = []int{len(ids), 1}
+	profile.api = NewApi(&http.Client{Transport: eventPlanTransport(func(req *http.Request) (*http.Response, error) {
+		url := req.URL.String()
+		calls[url]++
+		body, ok := responses[url]
+		if !ok {
+			return nil, fmt.Errorf("unexpected request: %s", url)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})})
+	sanitized, err := profile.Sanitize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source SongChart
+	if err := json.Unmarshal([]byte(chart), &source); err != nil {
+		t.Fatal(err)
+	}
+	perf := 0.8
+	peer := SongScoreSkill{Duration: 3 * time.Second, Bonus: 0.25}
+	for _, mode := range []Live{LiveFreelance, LiveCoop} {
+		t.Run(mode.String(), func(t *testing.T) {
+			clear(calls)
+			coop := mode == LiveCoop
+			opts := EventLiveOpts{LiveType: mode, PerfectRate: &perf, AvgPower: 1_000_000, LastSkill: 2,
+				Team: [4]EventLiveTeam{{Skill: "1", Level: 2}, {ResolvedSkill: &peer}, {Skill: "1", Level: 2}, {Skill: "1", Level: 2}}}
+			plan, err := sanitized.GetEventPlan(t.Context(), "123", "1", opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(plan.Ranking) != 10 || !slices.Equal(plan.Team, []string{"49", "52", "53", "54", "55"}) {
+				t.Fatalf("unexpected winner/ranking: %+v", plan)
+			}
+			if plan.Ranking[1].Team[0] != "50" || !slices.Equal(plan.Ranking[1].UnmodeledSkillEffects, []string{"score_rate_up_with_perfect"}) {
+				t.Fatalf("unexpected second place: %+v", plan.Ranking[1])
+			}
+			for i, row := range plan.Ranking {
+				if slices.Contains(row.Team, "51") || slices.Contains(row.Team, "56") || (i > 0 && plan.Ranking[i-1].AverageScore < row.AverageScore) {
+					t.Fatalf("unexpected rank %d: %+v", i+1, row)
+				}
+			}
+			scorer, err := NewSongScorer(*source.ConvertToTimedChart(), 26, SongScoringOptions{PerfectRate: perf, Fever: coop})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantTeam := SongScoreTeam{BandPower: 129951}
+			for i := range wantTeam.Skills {
+				wantTeam.Skills[i].Duration = 3 * time.Second
+			}
+			wantTeam.Skills[0].Bonus, wantTeam.Skills[0].PerfectOnly = 3, true
+			if coop {
+				wantTeam.Skills[2], wantTeam.Encore = peer, 2
+			}
+			want, err := scorer.ExactScore(wantTeam)
+			if err != nil {
+				t.Fatal(err)
+			}
+			winner := plan.Ranking[0]
+			if plan.BandPower != wantTeam.BandPower || winner.AverageScore != want.Average || winner.MaxAPScore != want.MaxAP {
+				t.Fatalf("winner: %+v, want scores %+v at power %v", winner, want, wantTeam.BandPower)
+			}
+			for url := range responses {
+				if calls[url] != 1 {
+					t.Errorf("%s fetched %d times, want once", url, calls[url])
+				}
+			}
+		})
+	}
+}
+
+func TestEventSongRankingReordersAfterRounding(t *testing.T) {
+	var chart TimedChart
+	for i := range 6 {
+		chart = append(chart, TimedChartSingle{Type: "Single", Time: int64(i) * 1000, Skill: true})
+	}
+	scorer, err := NewSongScorer(chart, 26, SongScoringOptions{PerfectRate: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var skills SkillsMap
+	if err := json.Unmarshal([]byte(`{"1":{"duration":[1],"activationEffect":{"activateEffectTypes":{"score":{"activateEffectValue":[90],"activateCondition":"good"}}}},"2":{"duration":[1]}}`), &skills); err != nil {
+		t.Fatal(err)
+	}
+	cards := make(map[int]eventCandidate)
+	for id := 1; id <= 10; id++ {
+		cards[id] = eventCandidate{skillID: 1 + (id-1)/5, skillLevel: 1}
+	}
+	// Lineup A estimates higher, but each of its 90% bonuses rounds to zero.
+	a := eventLineup{ids: [5]int{1, 2, 3, 4, 5}, power: 3 * powerScale}
+	b := eventLineup{ids: [5]int{6, 7, 8, 9, 10}, power: 4 * powerScale}
+	ranking, err := scoreEventLineups(t.Context(), []eventLineup{a, b}, []areaItemConfig{{}}, cards, scorer, EventLiveOpts{}, 0, skills, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ranking) != 2 || ranking[0].Team[0] != "6" || ranking[0].MaxAPScore != 12 || ranking[1].MaxAPScore != 6 {
+		t.Fatalf("unexpected exact ranking: %+v", ranking)
+	}
+}
+
+func TestShortlistEventLineupsChoosesBestItems(t *testing.T) {
+	var candidates []eventCandidate
+	for id := 1; id <= 60; id++ {
+		candidates = append(candidates, eventCandidate{id: id, character: 1, attribute: "cool", band: 1, stats: Attribute{Performance: 100}})
+	}
+	for id := 61; id <= 64; id++ {
+		candidates = append(candidates, eventCandidate{id: id, character: id, stats: Attribute{Technique: 100}})
+	}
+	boost := areaItemEffect{bands: []int{1}, attributes: []string{"cool"}, rates: [3]int64{powerScale}}
+	got, err := shortlistEventLineups(t.Context(), candidates, []areaItemConfig{{}, {magazine: []areaItemEffect{boost}}, {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 50 {
+		t.Fatalf("got %d distinct lineups, want 50", len(got))
+	}
+	for i, lineup := range got {
+		if lineup.ids != [5]int{i + 1, 61, 62, 63, 64} || lineup.config != 1 || lineup.power != 600*powerScale {
+			t.Fatalf("rank %d: %+v", i+1, lineup)
+		}
 	}
 }

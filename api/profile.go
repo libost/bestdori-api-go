@@ -391,6 +391,18 @@ type EventPlan struct {
 	AreaItems []EquippedAreaItem `json:"area_items,omitempty"`
 	BasePower int                `json:"base_power"`
 	BandPower float64            `json:"band_power"` // Base power plus area items, before display rounding.
+	Ranking   []EventSongRank    `json:"ranking,omitempty"`
+}
+
+// EventSongRank describes one shortlisted lineup. Team lists the center first.
+type EventSongRank struct {
+	Team                  []string           `json:"team"`
+	AreaItems             []EquippedAreaItem `json:"area_items,omitempty"`
+	BasePower             int                `json:"base_power"`
+	BandPower             float64            `json:"band_power"`
+	AverageScore          float64            `json:"average_score"`
+	MaxAPScore            int64              `json:"max_ap_score"`
+	UnmodeledSkillEffects []string           `json:"unmodeled_skill_effects,omitempty"`
 }
 
 type Team struct {
@@ -407,16 +419,19 @@ type Team struct {
 }
 
 type EventLiveOpts struct {
-	LiveType  Live             `json:"live_type"`
-	RoomType  Room             `json:"room_type"`
-	AvgPower  int              `json:"avg_power"`
-	LastSkill int              `json:"last_skill"`
-	Team      [4]EventLiveTeam `json:"team"`
+	LiveType    Live             `json:"live_type"`
+	RoomType    Room             `json:"room_type"`
+	AvgPower    int              `json:"avg_power"`  // Not used for personal song scoring.
+	LastSkill   int              `json:"last_skill"` // Coop Encore: 0 for self, 1–4 for Team.
+	Team        [4]EventLiveTeam `json:"team"`
+	Difficulty  Difficulty       `json:"difficulty,omitempty"`   // Defaults to Expert.
+	PerfectRate *float64         `json:"perfect_rate,omitempty"` // Nil defaults to 100%; zero is valid.
 }
 
 type EventLiveTeam struct {
-	Skill string `json:"skill"`
-	Level int    `json:"level"`
+	Skill         string          `json:"skill"` // Bestdori skill ID, unless ResolvedSkill is supplied.
+	Level         int             `json:"level"` // One-based skill level.
+	ResolvedSkill *SongScoreSkill `json:"resolved_skill,omitempty"`
 }
 
 type Live string
@@ -470,14 +485,12 @@ func (r Room) String() string {
 	return string(r)
 }
 
-// GetEventPlan selects five distinct characters by total basic event bonus, then by
-// total power with the best owned area-item configuration for the profile's region.
-// Only cards matching the event attribute are considered when one is specified.
-// The basic bonus adds character and attribute percentages plus the event's extra
-// point percentage for matching both. Power uses owned card levels and episodes;
-// other progression bonuses, event stat bonuses and skills are not modeled.
-// Team contains card IDs in rank order (lower ID breaks ties), not skill activation
-// order. songID and opts are reserved for live scoring; no event points are predicted.
+// GetEventPlan selects five distinct characters, filtering by the event attribute
+// when specified. With no songID it maximizes basic event bonus, then band power.
+// With a songID it shortlists up to 50 lineups by band power and estimates their
+// scores, then ranks up to 10 finalists by exact average score and AP score.
+// The top-level team and power fields describe the winner; for a scored plan the
+// center is listed first. No event points or event stat bonuses are modeled.
 func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string, songID string, opts EventLiveOpts) (*EventPlan, error) {
 	event, err := s.api.GetEvent(ctx, eventID)
 	if err != nil {
@@ -569,7 +582,11 @@ func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string,
 		candidates = append(candidates, eventCandidate{
 			id: card.ID, character: summary.CharacterID, band: bandID, bonus: bonus,
 			attribute: strings.ToLower(summary.GetAttribute()), stats: stats,
+			skillID: summary.SkillID, skillLevel: card.Skill + 1,
 		})
+	}
+	if songID != "" {
+		return s.rankEventSong(ctx, eventID, songID, opts, candidates, configs, characters)
 	}
 	plan, err := selectEventTeam(ctx, candidates, configs)
 	if err != nil {
@@ -581,6 +598,7 @@ func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string,
 
 type eventCandidate struct {
 	id, character, band, bonus int
+	skillID, skillLevel        int
 	attribute                  string
 	stats                      Attribute
 }

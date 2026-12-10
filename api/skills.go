@@ -16,27 +16,82 @@ type Skills struct {
 	Description       []string       `json:"description"`
 	Duration          []Timeduration `json:"duration"`
 	ActivationEffect  struct {
-		ActivateEffectTypes struct {
-			Score SkillActivationEffectTypesValue `json:"score"`
-			Judge SkillActivationEffectTypesValue `json:"judge"`
-		}
+		// score up if meet the condition in `unificationActivateConditionType` or `unificationActivateConditionBandId` (the latter two are mutually exclusive)
+		UnificationActivateEffectValue int `json:"unificationActivateEffectValue"`
+		// condition for certain score up effect to be activated, only if the team contains no other than members belonging to the band id
+		UnificationActivateConditionBandId int `json:"unificationActivateConditionBandId"`
+		// condition for certain score up effect to be activated, only if the team contains no other than cards that belong to the attribute type
+		UnificationActivateConditionType string `json:"unificationActivateConditionType"`
+		// `score` for score up without any condition, `judge` for judgement up without any condition, `score_over_life` for score up only if life is above certain value, `score_under_life` for score up only if life is below certain value,
+		//
+		// `damage` for no damage will be taken during the skill activation, `score_continued_note_judge` for score up until encounter a note judge below certain standard, `score_only_perfect` for score up only when hit a perfect note,
+		//
+		// `never_die` for taken damage but life will never reach 0, `score_rate_up_with_perfect` for score bonus value increase with every perfect note(0.5% each, up to 150%), `score_under_great_half` for score halved if hit a great note or lower
+		ActivateEffectTypes map[string]SkillActivationEffectTypesValue `json:"activateEffectTypes"`
 	} `json:"activationEffect"`
 	OnceEffect OnceEffect `json:"onceEffect"`
 }
 
 type SkillActivationEffectTypesValue struct {
-	ActivateEffectValue     []int  `json:"activateEffectValue"`
+	// value for score up
+	ActivateEffectValue []int `json:"activateEffectValue"`
+	// `rate` for score up, `real_value` for judgement up
 	ActivateEffectValueType string `json:"activateEffectValueType"`
-	ActivateCondition       string `json:"activateCondition"`
+	// certain judgement standard for score up
+	ActivateCondition Judgement `json:"activateCondition"`
+	// critical life value for score up, check if `score_over_life` or `score_under_life` to determine if the value is a minimum or maximum threshold
+	ActivateConditionLife int `json:"activateConditionLife"`
 }
 
 type OnceEffect struct {
-	OnceEffectType      string `json:"onceEffectType"`
+	// `life` for life up
+	OnceEffectType string `json:"onceEffectType"`
+	// `real_value` for give life up value straight forward
 	OnceEffectValueType string `json:"onceEffectValueType"`
-	OnceEffectValue     []int  `json:"onceEffectValue"`
+	// critical life value for life up
+	OnceEffectConditionLife int `json:"onceEffectConditionLife"`
+	// `under_life` for life up only if life is below certain value
+	OnceEffectConditionLifeType string `json:"onceEffectConditionLifeType"`
+	// life up value for each level
+	OnceEffectValue []int `json:"onceEffectValue"`
 }
 
 type SkillsMap map[string]Skills
+
+type Judgement string
+
+func (j Judgement) String() string {
+	return string(j)
+}
+
+const (
+	JudgementPerfect Judgement = "perfect"
+	JudgementGreat   Judgement = "great"
+	JudgementGood    Judgement = "good"
+	JudgementBad     Judgement = "bad"
+	JudgementMiss    Judgement = "miss"
+	// JudgementNone represents the absence of a judgement condition. It is common for `never_die` or `damage`.
+	JudgementNone Judgement = "none"
+)
+
+func (j *Judgement) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+
+	switch s {
+	case "perfect", "great", "good", "bad", "miss", "none":
+		*j = Judgement(s)
+	default:
+		return fmt.Errorf("invalid Judgement value: %s", s)
+	}
+	return nil
+}
+
+func (j Judgement) MarshalJSON() ([]byte, error) {
+	return json.Marshal(string(j))
+}
 
 // GetSkill retrieves the Skills struct for the Cards struct. It returns an error if the skill ID is not found in the SkillsMap.
 func (c *Cards) GetSkill(ctx context.Context) (*Skills, error) {
@@ -48,14 +103,25 @@ func (c *Card) GetSkill(ctx context.Context) (*Skills, error) {
 	return getSkill(ctx, c.api, strconv.Itoa(c.SkillID))
 }
 
-func getSkill(ctx context.Context, api *Api, skillId string) (*Skills, error) {
-	resp, err := api.do(ctx, http.MethodGet, skillsURL)
+func (a *Api) fetchSkills(ctx context.Context) (SkillsMap, error) {
+	resp, err := a.do(ctx, http.MethodGet, skillsURL)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("fetch skills: HTTP %d", resp.StatusCode)
+	}
 	var skills SkillsMap
-	if err = json.UnmarshalRead(resp.Body, &skills); err != nil {
+	if err := json.UnmarshalRead(resp.Body, &skills); err != nil {
+		return nil, err
+	}
+	return skills, nil
+}
+
+func getSkill(ctx context.Context, api *Api, skillId string) (*Skills, error) {
+	skills, err := api.fetchSkills(ctx)
+	if err != nil {
 		return nil, err
 	}
 	skill, ok := skills[skillId]
