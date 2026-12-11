@@ -7,6 +7,8 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"os"
+	"sort"
 	"strconv"
 	"time"
 )
@@ -537,6 +539,8 @@ type SongChartConnection struct {
 	Beat float64 `json:"beat"`
 	// Flick is whether the note is a flick note, it is only present if true, and is omitted if false
 	Flick bool `json:"flick"`
+	// Skill is whether the note is a skill note, it is only present if true, and is omitted if false
+	Skill bool `json:"skill"`
 }
 
 // GetChart retrieves the chart data for the song at the specified difficulty level. It returns a SongChart, which is a slice of SongChartSingle, and an error if any occurs during the API request or JSON unmarshalling.
@@ -565,4 +569,205 @@ func getChart(ctx context.Context, api *Api, songId string, difficulty Difficult
 		return nil, err
 	}
 	return chart, nil
+}
+
+type TimedChart []TimedChartSingle
+
+type TimedChartSingle struct {
+	// Type can be "Single" or "Slide" or "Fever_Start" or "Fever_End"
+	Type string `json:"type"`
+	// Lane is the lane of the note
+	Lane int `json:"lane"`
+	// Time is the time of the note in milliseconds
+	Time int64 `json:"time"`
+	// Connections is how the long note or slide note is connected, only present if Type is "Slide"
+	Connections []TimedChartConnection `json:"connections,omitempty"`
+	// Flick is whether the note is a flick note, only present if Type is "Single"
+	Flick bool `json:"flick,omitempty"`
+	// Skill is whether the note is a skill note, only present if Type is "Single"
+	Skill bool `json:"skill,omitempty"`
+}
+
+type TimedChartConnection struct {
+	// Lane is the lane of the note
+	Lane int `json:"lane"`
+	// Time is the time of the note in milliseconds
+	Time int64 `json:"time"`
+	// Flick is whether the note is a flick note, it is only present if true, and is omitted if false
+	Flick bool `json:"flick,omitempty"`
+	// Skill is whether the note is a skill note, it is only present if true, and is omitted if false
+	Skill bool `json:"skill,omitempty"`
+}
+
+// ConvertToTimedChart converts the SongChart to a TimedChart by calculating the time of each note based on the BPM and beat information. It returns a TimedChart, which is a slice of TimedChartSingle, representing the notes with their corresponding times in milliseconds.
+//
+// Be aware that the type "Slide" and "Long" are unified into "Slide" in the TimedChart, and the connections of the notes are preserved. The "Fever_Start" and "Fever_End" events are also included in the TimedChart, under the "Fever_Start" and "Fever_End" types.
+func (s *SongChart) ConvertToTimedChart() *TimedChart {
+	type tempo struct {
+		beat, milliseconds float64
+		bpm                int
+	}
+	var tempos []tempo
+	for _, note := range *s {
+		if note.Type == "BPM" && note.Bpm > 0 {
+			tempos = append(tempos, tempo{beat: note.Beat, bpm: note.Bpm})
+		}
+	}
+	if len(tempos) == 0 {
+		return nil
+	}
+	sort.SliceStable(tempos, func(i, j int) bool { return tempos[i].beat < tempos[j].beat })
+	// Integrate elapsed time across tempo changes before converting individual notes.
+	tempos[0].milliseconds = tempos[0].beat * 60000 / float64(tempos[0].bpm)
+	for i := 1; i < len(tempos); i++ {
+		prev := tempos[i-1]
+		tempos[i].milliseconds = prev.milliseconds + (tempos[i].beat-prev.beat)*60000/float64(prev.bpm)
+	}
+	timeAt := func(beat float64) int64 {
+		i := sort.Search(len(tempos), func(i int) bool { return tempos[i].beat > beat })
+		t := tempos[max(0, i-1)]
+		return int64(t.milliseconds + (beat-t.beat)*60000/float64(t.bpm))
+	}
+	var timedChart TimedChart
+	for _, note := range *s {
+		if note.Type == "Single" {
+			timedChart = append(timedChart, TimedChartSingle{
+				Type:  "Single",
+				Lane:  note.Lane,
+				Time:  timeAt(note.Beat),
+				Flick: note.Flick,
+				Skill: note.Skill,
+			})
+		}
+		if note.Type == "Slide" || note.Type == "Long" {
+			var connections []TimedChartConnection
+			for _, conn := range note.Connections {
+				connections = append(connections, TimedChartConnection{
+					Lane:  conn.Lane,
+					Time:  timeAt(conn.Beat),
+					Flick: conn.Flick,
+					Skill: conn.Skill,
+				})
+			}
+			timedChart = append(timedChart, TimedChartSingle{
+				Type:        "Slide",
+				Connections: connections,
+			})
+		}
+		if note.Type == "System" {
+			if note.Data == "cmd_fever_start.wav" {
+				timedChart = append(timedChart, TimedChartSingle{
+					Type: "Fever_Start",
+					Time: timeAt(note.Beat),
+				})
+			}
+			if note.Data == "cmd_fever_end.wav" {
+				timedChart = append(timedChart, TimedChartSingle{
+					Type: "Fever_End",
+					Time: timeAt(note.Beat),
+				})
+			}
+		}
+	}
+	return &timedChart
+}
+
+func saveChartToFile(chart TimedChart, filename string) error {
+	file, err := os.Create(filename)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	data, err := json.Marshal(chart)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(data)
+	return err
+}
+
+// GetSkillCoveredNotes calculates the number of notes covered by a skill activation in a TimedChart. It takes the skill count and skill duration as input parameters and returns the number of covered notes and the number of notes before the skill activation.
+func (t *TimedChart) GetSkillCoveredNotes(skillcount int, skillDuration time.Duration) (int, int) {
+	if skillcount <= 0 || skillcount > 6 {
+		return 0, 0
+	}
+	skillCountNow := 0
+	skillStartTime := int64(-1)
+	for _, note := range *t {
+		if note.Skill {
+			skillCountNow++
+		}
+		if note.Type == "Slide" {
+			for _, conn := range note.Connections {
+				if conn.Skill {
+					skillCountNow++
+				}
+			}
+		}
+		if skillCountNow == skillcount {
+			skillStartTime = note.Time
+			break
+		}
+	}
+	if skillStartTime == -1 {
+		return 0, 0
+	}
+	skillEndTime := skillStartTime + skillDuration.Milliseconds()
+	coveredNotes := 0
+	noteBeforeSkill := 0
+	for _, note := range *t {
+		if note.Type == "Fever_Start" || note.Type == "Fever_End" {
+			continue
+		}
+		if note.Time >= skillStartTime && note.Time <= skillEndTime {
+			coveredNotes++
+		}
+		if note.Type == "Slide" {
+			for _, conn := range note.Connections {
+				if conn.Time >= skillStartTime && conn.Time <= skillEndTime {
+					coveredNotes++
+				}
+			}
+		}
+		if note.Time > skillEndTime {
+			break
+		}
+		if note.Time < skillStartTime {
+			noteBeforeSkill++
+		}
+	}
+	return coveredNotes, noteBeforeSkill
+}
+
+func comboMod(note int) float64 {
+	switch true {
+	case note <= 20:
+		return 1.0
+	case note <= 50:
+		return 1.01
+	case note <= 100:
+		return 1.02
+	case note <= 150:
+		return 1.03
+	case note <= 200:
+		return 1.04
+	case note <= 250:
+		return 1.05
+	case note <= 300:
+		return 1.06
+	case note <= 400:
+		return 1.07
+	case note <= 500:
+		return 1.08
+	case note <= 600:
+		return 1.09
+	case note <= 700:
+		return 1.10
+	default:
+		return 1.11
+	}
+}
+
+func songModifier(playLevel, notes int) float64 {
+	return (3.0 + (float64(playLevel)-5)*0.03) / float64(notes)
 }

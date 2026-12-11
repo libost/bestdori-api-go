@@ -91,7 +91,7 @@ func TestGetEventById(t *testing.T) {
 	if !eventDetail.IsAvailable(RegionCN) {
 		t.Fatalf("Expected event detail to be available in RegionCN")
 	}
-	if cutoff, predict, err := rate.GetPredictCutoff(t.Context(), *eventDetail); err != nil || len(cutoff.Cutoffs) == 0 || len(predict.PredictCutoff) == 0 {
+	if cutoff, predict, err := rate[0].GetPredictCutoff(t.Context(), *eventDetail); err != nil || len(cutoff.Cutoffs) == 0 || len(predict.PredictCutoff) == 0 {
 		t.Fatalf("Expected no error, and non-nil cutoff and predict, got error: %v, cutoff: %v, predict: %v", err, cutoff, predict)
 	}
 	if attr, percent := eventDetail.GetAttribute(); attr != "PURE" || percent != 10 {
@@ -122,10 +122,10 @@ func TestGetEventById(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected no error when getting event detail rates, got error: %v", err)
 	}
-	if cutoff, predict, err := rateDetail.GetPredictCutoff(t.Context(), *eventDetail); err != nil || len(cutoff.Cutoffs) == 0 || len(predict.PredictCutoff) == 0 {
+	if cutoff, predict, err := rateDetail[0].GetPredictCutoff(t.Context(), *eventDetail); err != nil || len(cutoff.Cutoffs) == 0 || len(predict.PredictCutoff) == 0 {
 		t.Fatalf("Expected no error, and non-nil cutoff and predict for event detail, got error: %v, cutoff: %v, predict: %v", err, cutoff, predict)
 	}
-	if cutoffS, predictS, err := rateDetail.GetPredictCutoffWithSummary(t.Context(), *event); err != nil || len(cutoffS.Cutoffs) == 0 || len(predictS.PredictCutoff) == 0 {
+	if cutoffS, predictS, err := rateDetail[0].GetPredictCutoffWithSummary(t.Context(), *event); err != nil || len(cutoffS.Cutoffs) == 0 || len(predictS.PredictCutoff) == 0 {
 		t.Fatalf("Expected no error, and non-nil cutoff and predict for event detail with summary, got error: %v, cutoff: %v, predict: %v", err, cutoffS, predictS)
 	}
 	if eventDetail.GetBannerURL(RegionCN) != "https://bestdori.com/assets/cn/event/sayohina_cross/images_rip/banner.png" {

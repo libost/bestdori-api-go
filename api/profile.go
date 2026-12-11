@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 var (
@@ -49,19 +50,19 @@ type CardsProfile struct {
 }
 
 type ItemsProfile struct {
-	Menu            []int `json:"Menu"`
-	MyGo            []int `json:"MyGO"`
-	Plaza           []int `json:"Plaza"`
-	Roselia         []int `json:"Roselia"`
-	Everyone        []int `json:"Everyone"`
-	Magazine        []int `json:"Magazine"`
-	Afterglow       []int `json:"Afterglow"`
-	Morfonica       []int `json:"Morfonica"`
-	Potentials      []int `json:"potentials"`
-	PoppinParty     []int `json:"PoppinParty"`
-	RaiseASuilen    []int `json:"RaiseASuilen"`
-	PastelPalettes  []int `json:"PastelPalettes"`
-	HelloHappyWorld []int `json:"HelloHappyWorld"`
+	Menu            AreaItemLevels `json:"Menu"`
+	MyGo            AreaItemLevels `json:"MyGO"`
+	Plaza           AreaItemLevels `json:"Plaza"`
+	Roselia         AreaItemLevels `json:"Roselia"`
+	Everyone        AreaItemLevels `json:"Everyone"`
+	Magazine        AreaItemLevels `json:"Magazine"`
+	Afterglow       AreaItemLevels `json:"Afterglow"`
+	Morfonica       AreaItemLevels `json:"Morfonica"`
+	Potentials      []int          `json:"potentials"`
+	PoppinParty     AreaItemLevels `json:"PoppinParty"`
+	RaiseASuilen    AreaItemLevels `json:"RaiseASuilen"`
+	PastelPalettes  AreaItemLevels `json:"PastelPalettes"`
+	HelloHappyWorld AreaItemLevels `json:"HelloHappyWorld"`
 }
 
 // GetUserProfile fetches the user profile from the Bestdori API.
@@ -200,9 +201,9 @@ type CardInfo struct {
 	Arts    int  `json:"arts"`
 }
 
+// ItemInfo stores area-item levels as zero-based values, with UnownedAreaItem for absent items.
+// Potentials use their original Bestdori values, not area-item levels.
 type ItemInfo struct {
-	// level 0 is 2%, every level is 0.5% more, so level 7 is 5.5%.
-	// but for the last 2 items, level 0 is 6%, every level is 1% more, so level 7 is 13%
 	PoppinParty     [7]int `json:"PoppinParty"`
 	Afterglow       [7]int `json:"Afterglow"`
 	HelloHappyWorld [7]int `json:"HelloHappyWorld"`
@@ -211,17 +212,11 @@ type ItemInfo struct {
 	RaiseASuilen    [7]int `json:"RaiseASuilen"`
 	Morfonica       [7]int `json:"Morfonica"`
 	MyGO            [7]int `json:"MyGO"`
-	// level 0 is 1%, every level is 0.25% more, so level 7 is 2.75%.
-	// But for the last 2 items, level 0 is 3%, every level is 0.5% more, so level 7 is 6.5%
-	Everyone [7]int `json:"Everyone"`
-	// level 0 is 8%, every level is 2% more, so level 7 is 22%.
-	// order: performance, technique, visual
+	Everyone        [7]int `json:"Everyone"`
+	// Order: performance, technique, visual.
 	Magazine [3]int `json:"Magazine"`
-	// level 0 is 2%, every level is 2% more, so level 7 is 16%.
-	// order: powerful, cool, happy, pure
-	Plaza [4]int `json:"Plaza"`
-	// level 0 is 2%, every level is 2% more, so level 7 is 16%.
-	// order: powerful, cool, happy, pure
+	// Order for Plaza and Menu: powerful, cool, happy, pure.
+	Plaza      [4]int  `json:"Plaza"`
 	Menu       [4]int  `json:"Menu"`
 	Potentials [40]int `json:"potentials"`
 }
@@ -272,66 +267,37 @@ func (p *Profile) Sanitize() (*SanitizedUserProfile, error) {
 			Master:  decoded[5][i],
 		}
 	}
-	poppinParty, err := decodeProfileRLE(p.Data.Items.PoppinParty, len(result.Items.PoppinParty))
-	if err != nil {
-		return nil, fmt.Errorf("decode PoppinParty items: %w", err)
+	items := p.Data.Items
+	for _, group := range []struct {
+		name string
+		src  AreaItemLevels
+		dst  []int
+	}{
+		{"PoppinParty", items.PoppinParty, result.Items.PoppinParty[:]},
+		{"Afterglow", items.Afterglow, result.Items.Afterglow[:]},
+		{"HelloHappyWorld", items.HelloHappyWorld, result.Items.HelloHappyWorld[:]},
+		{"PastelPalettes", items.PastelPalettes, result.Items.PastelPalettes[:]},
+		{"Roselia", items.Roselia, result.Items.Roselia[:]},
+		{"RaiseASuilen", items.RaiseASuilen, result.Items.RaiseASuilen[:]},
+		{"Morfonica", items.Morfonica, result.Items.Morfonica[:]},
+		{"MyGO", items.MyGo, result.Items.MyGO[:]},
+		{"Everyone", items.Everyone, result.Items.Everyone[:]},
+		{"Magazine", items.Magazine, result.Items.Magazine[:]},
+		{"Plaza", items.Plaza, result.Items.Plaza[:]},
+		{"Menu", items.Menu, result.Items.Menu[:]},
+	} {
+		if len(group.src) == 0 {
+			for i := range group.dst {
+				group.dst[i] = UnownedAreaItem
+			}
+			continue
+		}
+		levels, err := decodeProfileRLE(group.src, len(group.dst))
+		if err != nil {
+			return nil, fmt.Errorf("decode %s items: %w", group.name, err)
+		}
+		copy(group.dst, levels)
 	}
-	copy(result.Items.PoppinParty[:], poppinParty)
-	afterglow, err := decodeProfileRLE(p.Data.Items.Afterglow, len(result.Items.Afterglow))
-	if err != nil {
-		return nil, fmt.Errorf("decode Afterglow items: %w", err)
-	}
-	copy(result.Items.Afterglow[:], afterglow)
-	helloHappyWorld, err := decodeProfileRLE(p.Data.Items.HelloHappyWorld, len(result.Items.HelloHappyWorld))
-	if err != nil {
-		return nil, fmt.Errorf("decode HelloHappyWorld items: %w", err)
-	}
-	copy(result.Items.HelloHappyWorld[:], helloHappyWorld)
-	pastelPalettes, err := decodeProfileRLE(p.Data.Items.PastelPalettes, len(result.Items.PastelPalettes))
-	if err != nil {
-		return nil, fmt.Errorf("decode PastelPalettes items: %w", err)
-	}
-	copy(result.Items.PastelPalettes[:], pastelPalettes)
-	roselia, err := decodeProfileRLE(p.Data.Items.Roselia, len(result.Items.Roselia))
-	if err != nil {
-		return nil, fmt.Errorf("decode Roselia items: %w", err)
-	}
-	copy(result.Items.Roselia[:], roselia)
-	raiseASuilen, err := decodeProfileRLE(p.Data.Items.RaiseASuilen, len(result.Items.RaiseASuilen))
-	if err != nil {
-		return nil, fmt.Errorf("decode RaiseASuilen items: %w", err)
-	}
-	copy(result.Items.RaiseASuilen[:], raiseASuilen)
-	morfonica, err := decodeProfileRLE(p.Data.Items.Morfonica, len(result.Items.Morfonica))
-	if err != nil {
-		return nil, fmt.Errorf("decode Morfonica items: %w", err)
-	}
-	copy(result.Items.Morfonica[:], morfonica)
-	myGO, err := decodeProfileRLE(p.Data.Items.MyGo, len(result.Items.MyGO))
-	if err != nil {
-		return nil, fmt.Errorf("decode MyGO items: %w", err)
-	}
-	copy(result.Items.MyGO[:], myGO)
-	everyone, err := decodeProfileRLE(p.Data.Items.Everyone, len(result.Items.Everyone))
-	if err != nil {
-		return nil, fmt.Errorf("decode Everyone items: %w", err)
-	}
-	copy(result.Items.Everyone[:], everyone)
-	magazine, err := decodeProfileRLE(p.Data.Items.Magazine, len(result.Items.Magazine))
-	if err != nil {
-		return nil, fmt.Errorf("decode Magazine items: %w", err)
-	}
-	copy(result.Items.Magazine[:], magazine)
-	plaza, err := decodeProfileRLE(p.Data.Items.Plaza, len(result.Items.Plaza))
-	if err != nil {
-		return nil, fmt.Errorf("decode Plaza items: %w", err)
-	}
-	copy(result.Items.Plaza[:], plaza)
-	menu, err := decodeProfileRLE(p.Data.Items.Menu, len(result.Items.Menu))
-	if err != nil {
-		return nil, fmt.Errorf("decode Menu items: %w", err)
-	}
-	copy(result.Items.Menu[:], menu)
 	potentials, err := decodeProfileRLE(p.Data.Items.Potentials, len(result.Items.Potentials))
 	if err != nil {
 		return nil, fmt.Errorf("decode Potentials items: %w", err)
@@ -403,7 +369,7 @@ func (s *SanitizedUserProfile) Desanitize() (*Profile, error) {
 // This function is primarily intended for testing purposes and may contain sensitive information. Ensure that the file is stored securely and not shared publicly.
 //
 // Therefore, it is possible that this function will be removed in the future without notice. Use it with caution.
-func saveToFile(profile *SanitizedUserProfile, filename string) error {
+func saveToFile(profile any, filename string) error {
 	file, err := os.Create(filename)
 	if err != nil {
 		return err
@@ -419,9 +385,24 @@ func saveToFile(profile *SanitizedUserProfile, filename string) error {
 }
 
 type EventPlan struct {
-	EventID string   `json:"event_id"`
-	Region  Region   `json:"region"`
-	Team    []string `json:"team"`
+	EventID   string             `json:"event_id"`
+	Region    Region             `json:"region"`
+	Team      []string           `json:"team"`
+	AreaItems []EquippedAreaItem `json:"area_items,omitempty"`
+	BasePower int                `json:"base_power"`
+	BandPower float64            `json:"band_power"` // Base power plus area items, before display rounding.
+	Ranking   []EventSongRank    `json:"ranking,omitempty"`
+}
+
+// EventSongRank describes one shortlisted lineup. Team lists the center first.
+type EventSongRank struct {
+	Team                  []string           `json:"team"`
+	AreaItems             []EquippedAreaItem `json:"area_items,omitempty"`
+	BasePower             int                `json:"base_power"`
+	BandPower             float64            `json:"band_power"`
+	AverageScore          float64            `json:"average_score"`
+	MaxAPScore            int64              `json:"max_ap_score"`
+	UnmodeledSkillEffects []string           `json:"unmodeled_skill_effects,omitempty"`
 }
 
 type Team struct {
@@ -438,16 +419,19 @@ type Team struct {
 }
 
 type EventLiveOpts struct {
-	LiveType  Live             `json:"live_type"`
-	RoomType  Room             `json:"room_type"`
-	AvgPower  int              `json:"avg_power"`
-	LastSkill int              `json:"last_skill"`
-	Team      [4]EventLiveTeam `json:"team"`
+	LiveType    Live             `json:"live_type"`
+	RoomType    Room             `json:"room_type"`
+	AvgPower    int              `json:"avg_power"`  // Not used for personal song scoring.
+	LastSkill   int              `json:"last_skill"` // Coop Encore: 0 for self, 1–4 for Team.
+	Team        [4]EventLiveTeam `json:"team"`
+	Difficulty  Difficulty       `json:"difficulty,omitempty"`   // Defaults to Expert.
+	PerfectRate *float64         `json:"perfect_rate,omitempty"` // Nil defaults to 100%; zero is valid.
 }
 
 type EventLiveTeam struct {
-	Skill string `json:"skill"`
-	Level int    `json:"level"`
+	Skill         string          `json:"skill"` // Bestdori skill ID, unless ResolvedSkill is supplied.
+	Level         int             `json:"level"` // One-based skill level.
+	ResolvedSkill *SongScoreSkill `json:"resolved_skill,omitempty"`
 }
 
 type Live string
@@ -501,13 +485,13 @@ func (r Room) String() string {
 	return string(r)
 }
 
-// GetEventPlan selects five distinct characters by total basic event bonus, then by
-// total raw stats at the owned cards' levels. The basic bonus adds character and
-// attribute percentages plus the event's extra point percentage for matching both.
-// Other bonuses, items and skills are not modeled. Team contains card IDs in rank
-// order (lower ID breaks ties), not skill activation order. songID and opts are
-// reserved for future live scoring; this method does not predict event points.
-func (s *SanitizedUserProfile) getEventPlan(ctx context.Context, eventID string, songID string, opts EventLiveOpts) (*EventPlan, error) {
+// GetEventPlan selects five distinct characters, filtering by the event attribute
+// when specified. With no songID it maximizes basic event bonus, then band power.
+// With a songID it shortlists up to 50 lineups by band power and estimates their
+// scores, then ranks up to 10 finalists by exact average score and AP score.
+// The top-level team and power fields describe the winner; for a scored plan the
+// center is listed first. No event points or event stat bonuses are modeled.
+func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string, songID string, opts EventLiveOpts) (*EventPlan, error) {
 	event, err := s.api.GetEvent(ctx, eventID)
 	if err != nil {
 		return nil, err
@@ -524,12 +508,26 @@ func (s *SanitizedUserProfile) getEventPlan(ctx context.Context, eventID string,
 		charBonuses[id] = char.Percent
 	}
 	attr, attrBonus := event.GetAttribute()
-	type candidate struct{ id, bonus, power int }
-	rank := func(a, b candidate) int {
-		return cmp.Or(cmp.Compare(b.bonus, a.bonus), cmp.Compare(b.power, a.power), cmp.Compare(a.id, b.id))
+	configs := []areaItemConfig{{}}
+	var characters *CharactersMap
+	if levels := s.Items.areaItemLevelMap(); len(levels) > 0 {
+		master, err := s.api.areaItemMaster(ctx)
+		if err != nil {
+			return nil, err
+		}
+		configs, err = buildAreaItemConfigs(levels, master, s.Server)
+		if err != nil {
+			return nil, err
+		}
+		if len(configs) > 1 || len(configs[0].equipped()) > 0 {
+			characters, err = s.api.InitCharacters(ctx)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
-	// Scores are additive, so replacing a character's card with its best one cannot hurt the team.
-	best := make(map[int]candidate)
+	candidates := make([]eventCandidate, 0, len(s.Cards))
+	// Initialize the card map once to reduce API calls. This is a performance optimization to avoid fetching card details multiple times.
 	cardMap, err := s.api.InitCards(ctx)
 	if err != nil {
 		return nil, err
@@ -539,38 +537,117 @@ func (s *SanitizedUserProfile) getEventPlan(ctx context.Context, eventID string,
 		if err != nil {
 			return nil, err
 		}
+		// Skip cards that are not complying with the event's attribute filter, if any.
+		// This can improve performance by reducing the number of cards to consider, especially if the profile contains enormous amounts of cards.
 		if attr != "" && attr != summary.GetAttribute() {
 			continue
 		}
-
-		detail, err := s.api.GetCard(ctx, strconv.Itoa(card.ID))
-		if err != nil {
-			return nil, err
-		}
-		stats, ok := detail.Stats.Levels[card.Level]
+		// In the card map, it contains the card's stats for highest and lowest levels. Therefore we can use the card map to get the stats for the card's level without making additional API calls.
+		// This can be the most performance optimization, as user profiles are generated with cards at highest levels by default.
+		stats, ok := summary.Stat.Levels[card.Level]
 		if !ok {
-			return nil, fmt.Errorf("card %d has no stats for level %d", card.ID, card.Level)
+			detail, err := s.api.GetCard(ctx, strconv.Itoa(card.ID))
+			if err != nil {
+				return nil, err
+			}
+			// Unfortunately, the stats for the card are not increased by level in a linear fashion, so we have no choice but to get the card's details to get the stats for the card's level. This is a performance hit, but it is necessary to get the correct stats for the card's level.
+			stats, ok = detail.Stats.Levels[card.Level]
+			if !ok {
+				return nil, fmt.Errorf("card %d has no stats for level %d", card.ID, card.Level)
+			}
 		}
-		bonus, charMatch := charBonuses[detail.CharacterID]
-		if attr != "" && attr == detail.GetAttribute() {
+		bonus, charMatch := charBonuses[summary.CharacterID]
+		if attr != "" && attr == summary.GetAttribute() {
 			bonus += attrBonus
 			if charMatch {
 				bonus += event.EventAttributeAndCharacterBonus.PointPercent
 			}
 		}
-		c := candidate{card.ID, bonus, stats.Performance + stats.Technique + stats.Visual}
-		if prev, ok := best[detail.CharacterID]; !ok || rank(c, prev) < 0 {
-			best[detail.CharacterID] = c
+		if card.Eps < 0 || card.Eps > len(summary.Stat.Episodes) {
+			return nil, fmt.Errorf("card %d has invalid episode count %d", card.ID, card.Eps)
+		}
+		for _, episode := range summary.Stat.Episodes[:card.Eps] {
+			stats.Performance += episode.Performance
+			stats.Technique += episode.Technique
+			stats.Visual += episode.Visual
+		}
+		var bandID int
+		if characters != nil {
+			character, err := characters.GetCharacter(strconv.Itoa(summary.CharacterID))
+			if err != nil {
+				return nil, err
+			}
+			bandID = character.BandID
+		}
+		candidates = append(candidates, eventCandidate{
+			id: card.ID, character: summary.CharacterID, band: bandID, bonus: bonus,
+			attribute: strings.ToLower(summary.GetAttribute()), stats: stats,
+			skillID: summary.SkillID, skillLevel: card.Skill + 1,
+		})
+	}
+	if songID != "" {
+		return s.rankEventSong(ctx, eventID, songID, opts, candidates, configs, characters)
+	}
+	plan, err := selectEventTeam(ctx, candidates, configs)
+	if err != nil {
+		return nil, err
+	}
+	plan.EventID, plan.Region = eventID, s.Server
+	return plan, nil
+}
+
+type eventCandidate struct {
+	id, character, band, bonus int
+	skillID, skillLevel        int
+	attribute                  string
+	stats                      Attribute
+}
+
+func selectEventTeam(ctx context.Context, candidates []eventCandidate, configs []areaItemConfig) (*EventPlan, error) {
+	const teamSize = 5
+	type rankedCard struct {
+		eventCandidate
+		power int64
+	}
+	rank := func(a, b rankedCard) int {
+		return cmp.Or(cmp.Compare(b.bonus, a.bonus), cmp.Compare(b.power, a.power), cmp.Compare(a.id, b.id))
+	}
+	var bestMembers []rankedCard
+	var bestConfig areaItemConfig
+	var bestBonus int
+	var bestPower int64
+	best := make(map[int]rankedCard)
+	for _, config := range configs {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		// For a fixed configuration, power is additive and choosing a card cannot change another card's power.
+		clear(best)
+		for _, candidate := range candidates {
+			card := rankedCard{candidate, config.cardPower(candidate.stats, candidate.band, candidate.attribute)}
+			if prev, exists := best[card.character]; !exists || rank(card, prev) < 0 {
+				best[card.character] = card
+			}
+		}
+		if len(best) < teamSize {
+			return nil, fmt.Errorf("need %d distinct characters, got %d", teamSize, len(best))
+		}
+		members := slices.SortedFunc(maps.Values(best), rank)[:teamSize]
+		var bonus int
+		var power int64
+		for _, member := range members {
+			bonus += member.bonus
+			power += member.power
+		}
+		if bestMembers == nil || cmp.Or(cmp.Compare(bestBonus, bonus), cmp.Compare(bestPower, power),
+			slices.CompareFunc(members, bestMembers, func(a, b rankedCard) int { return cmp.Compare(a.id, b.id) })) < 0 {
+			bestMembers, bestConfig, bestBonus, bestPower = members, config, bonus, power
 		}
 	}
-	const teamSize = 5
-	if len(best) < teamSize {
-		return nil, fmt.Errorf("need %d distinct characters, got %d", teamSize, len(best))
-	}
-	members := slices.SortedFunc(maps.Values(best), rank)
-	plan := &EventPlan{EventID: eventID, Region: s.Server, Team: make([]string, teamSize)}
-	for i, member := range members[:teamSize] {
+	plan := &EventPlan{Team: make([]string, teamSize), AreaItems: bestConfig.equipped(), BandPower: float64(bestPower) / powerScale}
+	for i, member := range bestMembers {
 		plan.Team[i] = strconv.Itoa(member.id)
+		plan.BasePower += member.stats.Performance + member.stats.Technique + member.stats.Visual
 	}
 	return plan, nil
 }

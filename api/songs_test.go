@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestGetSongById(t *testing.T) {
@@ -271,5 +272,140 @@ func TestGetSongTitles(t *testing.T) {
 			}
 			t.Fatal("Expected to find song title 'SAVIOR OF SONG' for ID '306', but did not")
 		}
+	}
+}
+
+func TestSongChartConversion(t *testing.T) {
+	client := NewApi(nil)
+	sos, err := client.GetSong(t.Context(), "431")
+	if err != nil {
+		t.Fatalf("Failed to get song by ID: %v", err)
+	}
+	if sos == nil {
+		t.Fatal("Expected song, got nil")
+	}
+	chart, err := sos.GetChart(t.Context(), DifficultyExpert)
+	if err != nil {
+		t.Fatalf("Failed to get chart for song: %v", err)
+	}
+	if chart == nil {
+		t.Fatal("Expected chart, got nil")
+	}
+	convertedChart := chart.ConvertToTimedChart()
+	if convertedChart == nil {
+		t.Fatal("Expected converted chart, got nil")
+	}
+	if err := saveChartToFile(*convertedChart, "converted_chart.json"); err != nil {
+		t.Fatalf("Failed to save chart to file: %v", err)
+	}
+	var hasFeverStart, hasFeverEnd bool
+	var skillCount int
+	for _, note := range *convertedChart {
+		if note.Type == "Fever_Start" {
+			hasFeverStart = true
+		}
+		if note.Type == "Fever_End" {
+			hasFeverEnd = true
+		}
+		if note.Skill {
+			skillCount++
+		}
+	}
+	if !hasFeverStart {
+		t.Fatal("Expected converted chart to contain a Fever_Start note, but did not find one")
+	}
+	if !hasFeverEnd {
+		t.Fatal("Expected converted chart to contain a Fever_End note, but did not find one")
+	}
+	if skillCount != 6 {
+		t.Fatalf("Expected converted chart to contain 6 skill notes, but found %d", skillCount)
+	}
+}
+
+func TestSongScoring(t *testing.T) {
+	chart := TimedChart{
+		{Type: "Single", Time: 5000, Skill: true},
+		{Type: "Slide", Connections: []TimedChartConnection{{Time: 500}, {Time: 1000, Skill: true}, {Time: 1500}}},
+		{Type: "Single", Time: 0, Skill: true},
+		{Type: "Single", Time: 2000, Skill: true},
+		{Type: "Single", Time: 3000, Skill: true},
+		{Type: "Single", Time: 4000, Skill: true},
+		{Type: "Fever_Start", Time: 500},
+		{Type: "Fever_End", Time: 1500},
+	}
+	scorer, err := NewSongScorer(chart, 5, SongScoringOptions{PerfectRate: 1, Fever: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	team := SongScoreTeam{BandPower: 28, Encore: 2}
+	team.Skills[2] = SongScoreSkill{Duration: 1500 * time.Millisecond, Bonus: 0.5}
+
+	// The first two windows each gain 16 AP points; the other three gain 5.
+	// Encore adds 5 to the unboosted 112, independent of the first-five order.
+	exact, err := scorer.ExactScore(team)
+	if err != nil || exact.MaxAP != 133 || math.Abs(exact.Average-126.4) > 1e-9 {
+		t.Fatalf("ExactScore = %+v, %v; want average 126.4, max AP 133", exact, err)
+	}
+	rough, err := scorer.EstimateScore(team)
+	if err != nil || math.Abs(rough.Average-131.67) > 1e-9 || math.Abs(rough.MaxAP-138.6) > 1e-9 {
+		t.Fatalf("EstimateScore = %+v, %v; want average 131.67, max AP 138.6", rough, err)
+	}
+}
+
+func TestSongScoringJudgementConditions(t *testing.T) {
+	var chart TimedChart
+	for i := range 6 {
+		chart = append(chart, TimedChartSingle{Type: "Single", Time: int64(i * 1000), Skill: true})
+	}
+	chart = append(chart, TimedChartSingle{Type: "Single", Time: 5001}, TimedChartSingle{Type: "Single", Time: 5002})
+	scorer, err := NewSongScorer(chart, 5, SongScoringOptions{PerfectRate: 0.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	low := 0.5
+	for _, tt := range []struct {
+		name          string
+		lock          bool
+		mean          float64
+		estimatedMean float64
+	}{
+		{"streak drops on Great", false, 113, 118.78125},
+		{"lock converts Great", true, 163.5, 171.675},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			team := SongScoreTeam{BandPower: 28}
+			for i := range team.Skills {
+				team.Skills[i] = SongScoreSkill{Duration: 2 * time.Millisecond, Bonus: 1, PerfectOnly: true, PerfectLock: tt.lock, AfterGreatBonus: &low}
+			}
+			// The final hit sits exactly at the exclusive end of Encore.
+			got, err := scorer.ExactScore(team)
+			if err != nil || math.Abs(got.Average-tt.mean) > 1e-9 || got.MaxAP != 165 {
+				t.Fatalf("ExactScore = %+v, %v; want average %v, max AP 165", got, err, tt.mean)
+			}
+			rough, err := scorer.EstimateScore(team)
+			if err != nil || math.Abs(rough.Average-tt.estimatedMean) > 1e-9 {
+				t.Fatalf("EstimateScore = %+v, %v; want average %v", rough, err, tt.estimatedMean)
+			}
+		})
+	}
+}
+
+func TestSongChartConversionWithTempoChanges(t *testing.T) {
+	chart := SongChart{
+		{Type: "BPM", Beat: 0, Bpm: 120},
+		{Type: "Single", Beat: 2, Skill: true},
+		{Type: "BPM", Beat: 4, Bpm: 60},
+		{Type: "System", Beat: 4, Data: "cmd_fever_start.wav"},
+		{Type: "Long", Connections: []SongChartConnection{{Beat: 3}, {Beat: 5}}},
+		{Type: "System", Beat: 6, Data: "cmd_fever_end.wav"},
+	}
+	got := chart.ConvertToTimedChart()
+	if got == nil || len(*got) != 4 {
+		t.Fatalf("ConvertToTimedChart = %v, want four entries", got)
+	}
+	entries := *got
+	times := []int64{entries[0].Time, entries[1].Time, entries[2].Connections[0].Time, entries[2].Connections[1].Time, entries[3].Time}
+	if want := []int64{1000, 2000, 1500, 3000, 4000}; !slices.Equal(times, want) {
+		t.Fatalf("times = %v, want %v", times, want)
 	}
 }

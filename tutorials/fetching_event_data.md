@@ -74,5 +74,13 @@ if err != nil {
 // predictedCutoff is the predicted cutoff for the event
 ```
 
+## Event Lineups and Song Scores
+
+Call `profile.GetEventPlan(ctx, eventID, songID, opts)` on a sanitized profile. With a song ID, it filters by the event attribute, keeps up to 50 distinct five-character lineups by band power (with the best owned item setup per lineup), and uses `EstimateScore` to shortlist up to 10 for `ExactScore`. Both stages try every center and rank by expected score, then maximum all-Perfect score. `plan.Ranking` contains the finalists, `plan.Team` mirrors the winner, and its first entry is the center. With an empty song ID, the original event-bonus selection is unchanged and no ranking is returned.
+
+`api.EventLiveOpts{}` defaults to Expert, 100% Perfect, and solo play. Set `Difficulty` or pass a pointer to a rate in `[0, 1]` through `PerfectRate` to override those defaults. For `api.LiveCoop`, specify four teammate center skills via `Team` (skill ID and one-based level, or `ResolvedSkill`); `LastSkill` selects the Encore skill (`0` for self, `1`–`4` for teammates). Coop enables Fever and predicts personal score using your own band power, not `AvgPower` or `RoomType`. Teammate lineup conditions apply only if supplied in an already resolved skill.
+
+The model assumes full combo, only Perfect and Great judgments, and fixed life of 1000. Unmodeled skill effects are listed in each result. Exact scoring is limited to the shortlisted teams and modeled rules; it does not guarantee a global score optimum or predict event points.
+
 ## Summary
 In this tutorial, we learned how to fetch event data using the Bestdori API. We covered how to get a list of events, access specific event details, and retrieve information about the characters involved in the event. We also learned how to predict the cutoff for an event based on the current data. With this knowledge, you can now explore the Bestdori API further and integrate event data into your applications.

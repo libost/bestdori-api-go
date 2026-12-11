@@ -143,14 +143,15 @@ func TestGetCardById(t *testing.T) {
 	if name != "Pastel＊Palettes" {
 		t.Fatalf("Expected character band name 'Pastel＊Palettes', got '%s'", name)
 	}
-	if char.GetConstellation() != "pisces" {
+	if char.GetConstellation() != CharacterConstellationPisces {
 		t.Fatalf("Expected character constellation 'pisces', got '%s'", char.GetConstellation())
 	}
 	if char.GetHeight() != 156 {
 		t.Fatalf("Expected character height 156, got '%d'", char.GetHeight())
 	}
-	if char.GetPart() != "guitar" {
-		t.Fatalf("Expected character part 'guitar', got '%s'", char.GetPart())
+	role := char.GetPart()
+	if len(role) != 1 || role[0] != CharacterRolePartGuitar {
+		t.Fatalf("Expected character role [GUITAR], got '%v'", role)
 	}
 	if char.GetHobby(RegionCN) != "配制芳香精油" {
 		t.Fatalf("Expected character hobby '配制芳香精油', got '%s'", char.GetHobby(RegionCN))

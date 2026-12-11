@@ -537,24 +537,45 @@ func getRates(ctx context.Context, api *Api) (RatesMap, error) {
 // Be aware that the tier parameter is specific to the region, and the function will return an error if the tier is not valid for the given region.
 //
 // See api.*TierList for the valid tiers for each region(* stands for region, "cn", "tw" etc). You can also use the api.Region.Tiers() method to get the valid tiers for a specific region.
-func (e *Event) GetRates(ctx context.Context, region Region, tier int) (Rates, error) {
-	if !slices.Contains(region.Tiers(), tier) {
-		return Rates{}, fmt.Errorf("tier %d is not valid for region %s", tier, region.String())
+//
+// If tier is not provided, the function will return all rates for the event in the given region.
+func (e *Event) GetRates(ctx context.Context, region Region, tier ...int) ([]Rates, error) {
+	if len(tier) > 0 {
+		for _, t := range tier {
+			if !slices.Contains(region.Tiers(), t) {
+				return []Rates{}, fmt.Errorf("tier %d is not valid for region %s", t, region.String())
+			}
+		}
 	}
 	rates, err := getRates(ctx, e.api)
 	if err != nil {
-		return Rates{}, err
+		return []Rates{}, err
 	}
-
+	result := make([]Rates, 0)
 	for _, rate := range rates {
 		if rate.Type == e.EventType &&
-			rate.Server == region.Idx() &&
-			rate.Tier == tier {
-			return rate, nil
+			rate.Server == region.Idx() {
+			rate.api = e.api
+			result = append(result, rate)
 		}
 	}
+	if len(result) > 0 {
+		if len(tier) > 0 {
+			filtered := make([]Rates, 0)
+			for _, rate := range result {
+				if slices.Contains(tier, rate.Tier) {
+					filtered = append(filtered, rate)
+				}
+			}
+			if len(filtered) > 0 {
+				return filtered, nil
+			}
+			return []Rates{}, fmt.Errorf("no rates found for event type: %s and tier: %v", e.EventType, tier)
+		}
+		return result, nil
+	}
 
-	return Rates{}, fmt.Errorf("no rates found for event type: %s", e.EventType)
+	return []Rates{}, fmt.Errorf("no rates found for event type: %s", e.EventType)
 }
 
 // GetRates retrieves the rates for the event based on the provided region and optional tier.
@@ -562,24 +583,45 @@ func (e *Event) GetRates(ctx context.Context, region Region, tier int) (Rates, e
 // Be aware that the tier parameter is specific to the region, and the function will return an error if the tier is not valid for the given region.
 //
 // See api.*TierList for the valid tiers for each region(* stands for region, "cn", "tw" etc). You can also use the api.Region.Tiers() method to get the valid tiers for a specific region.
-func (e *Events) GetRates(ctx context.Context, region Region, tier int) (Rates, error) {
-	if !slices.Contains(region.Tiers(), tier) {
-		return Rates{}, fmt.Errorf("tier %d is not valid for region %s", tier, region.String())
+//
+// If tier is not provided, the function will return all rates for the event in the given region.
+func (e *Events) GetRates(ctx context.Context, region Region, tier ...int) ([]Rates, error) {
+	if len(tier) > 0 {
+		for _, t := range tier {
+			if !slices.Contains(region.Tiers(), t) {
+				return []Rates{}, fmt.Errorf("tier %d is not valid for region %s", t, region.String())
+			}
+		}
 	}
 	rates, err := getRates(ctx, e.api)
 	if err != nil {
-		return Rates{}, err
+		return []Rates{}, err
 	}
-
+	result := make([]Rates, 0)
 	for _, rate := range rates {
 		if rate.Type == e.EventType &&
-			rate.Server == region.Idx() && rate.Tier == tier {
+			rate.Server == region.Idx() {
 			rate.api = e.api
-			return rate, nil
+			result = append(result, rate)
 		}
 	}
+	if len(result) > 0 {
+		if len(tier) > 0 {
+			filtered := make([]Rates, 0)
+			for _, rate := range result {
+				if slices.Contains(tier, rate.Tier) {
+					filtered = append(filtered, rate)
+				}
+			}
+			if len(filtered) > 0 {
+				return filtered, nil
+			}
+			return []Rates{}, fmt.Errorf("no rates found for event type: %s and tier: %v", e.EventType, tier)
+		}
+		return result, nil
+	}
 
-	return Rates{}, fmt.Errorf("no rates found for event type: %s", e.EventType)
+	return []Rates{}, fmt.Errorf("no rates found for event type: %s", e.EventType)
 }
 
 type EventPredictedTracker struct {
