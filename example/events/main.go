@@ -68,7 +68,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	eventTracker, predictTracker, err := rates.GetPredictCutoff(context.TODO(), *events)
+	eventTracker, predictTracker, err := rates[0].GetPredictCutoff(context.TODO(), *events)
 	if err != nil {
 		panic(err)
 	}
