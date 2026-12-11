@@ -93,7 +93,7 @@ func NewSongScorer(chart TimedChart, playLevel int, opts SongScoringOptions) (*S
 		}
 	}
 	if opts.Fever && (!hasStart || !hasEnd || feverEnd <= feverStart) {
-		return nil, fmt.Errorf("Fever requires a valid start and end")
+		return nil, fmt.Errorf("fever requires a valid start and end")
 	}
 	slices.SortStableFunc(notes, func(a, b songScoreNote) int { return cmp.Compare(a.ms, b.ms) })
 	s := &SongScorer{notes: notes, perfectRate: opts.PerfectRate}

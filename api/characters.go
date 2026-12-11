@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -37,6 +38,7 @@ type Character struct {
 	SdAssetBundleName    string   `json:"sdAssetBundleName"`
 	DefaultCostumeId     int      `json:"defaultCostumeId"`
 	SeasonCostumeListMap struct {
+		// Entries is a map where the key is the season costume type (e.g., "season_1", "season_2", "season_3") and the value is a struct containing a slice of CharacterSeasonCostume entries for that season costume type.
 		Entries map[string]struct {
 			Entries []CharacterSeasonCostume `json:"entries"`
 		} `json:"entries"`
@@ -354,24 +356,69 @@ func (c *Character) GetSchoolYear(region Region) string {
 	return c.Profile.SchoolYear[region.Idx()].String()
 }
 
-// GetPart returns the character's part (e.g., vocal, guitar, base, drum, keyboard, dj and violin).
-//
-// It can return values like "guitar_vocal", "base_vocal"
-func (c *Character) GetPart() string {
-	return c.Profile.Part
+type CharacterRolePart string
+
+const (
+	CharacterRolePartVocal          CharacterRolePart = "vocal"
+	CharacterRolePartGuitar         CharacterRolePart = "guitar"
+	CharacterRolePartBase           CharacterRolePart = "base"
+	CharacterRolePartDrum           CharacterRolePart = "drum"
+	CharacterRolePartKeyboard       CharacterRolePart = "keyboard"
+	CharacterRolePartDJ             CharacterRolePart = "dj"
+	CharacterRolePartViolin         CharacterRolePart = "violin"
+	CharacterRolePartNotImplemented CharacterRolePart = "not_implemented" // CharacterRolePartNotImplemented is used when the character role part is not implemented in the API response. This is a placeholder for future expansion and should be handled gracefully in the code.
+)
+
+// GetPart returns a slice of CharacterRolePart representing the character's role parts.
+func (c *Character) GetPart() []CharacterRolePart {
+	s := c.Profile.Part
+	result := make([]CharacterRolePart, 0)
+	parts := strings.SplitSeq(s, "_")
+	for part := range parts {
+		rolePart := CharacterRolePart(part)
+		switch rolePart {
+		case CharacterRolePartVocal, CharacterRolePartGuitar, CharacterRolePartBase,
+			CharacterRolePartDrum, CharacterRolePartKeyboard, CharacterRolePartDJ,
+			CharacterRolePartViolin:
+		default:
+			rolePart = CharacterRolePartNotImplemented
+		}
+		result = append(result, rolePart)
+	}
+	return result
 }
 
 // GetBirthday returns the character's birthday as a time.Month and day (int).
 //
 // The birthday is localized to the Asia/Tokyo timezone.
 func (c *Character) GetBirthday() (time.Month, int) {
-	loc, _ := time.LoadLocation("Asia/Tokyo")
+	loc, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		loc = time.FixedZone("Asia/Tokyo", 9*60*60) // Fallback to fixed offset if timezone database is not available
+	}
 	month := c.Profile.Birthday.Time.In(loc).Month()
 	day := c.Profile.Birthday.Time.In(loc).Day()
 	return month, day
 }
 
+type CharacterConstellation string
+
+const (
+	CharacterConstellationAries       CharacterConstellation = "aries"
+	CharacterConstellationTaurus      CharacterConstellation = "taurus"
+	CharacterConstellationGemini      CharacterConstellation = "gemini"
+	CharacterConstellationCancer      CharacterConstellation = "cancer"
+	CharacterConstellationLeo         CharacterConstellation = "leo"
+	CharacterConstellationVirgo       CharacterConstellation = "virgo"
+	CharacterConstellationLibra       CharacterConstellation = "libra"
+	CharacterConstellationScorpio     CharacterConstellation = "scorpio"
+	CharacterConstellationSagittarius CharacterConstellation = "sagittarius"
+	CharacterConstellationCapricorn   CharacterConstellation = "capricorn"
+	CharacterConstellationAquarius    CharacterConstellation = "aquarius"
+	CharacterConstellationPisces      CharacterConstellation = "pisces"
+)
+
 // GetConstellation returns the character's constellation.
-func (c *Character) GetConstellation() string {
-	return c.Profile.Constellation
+func (c *Character) GetConstellation() CharacterConstellation {
+	return CharacterConstellation(c.Profile.Constellation)
 }
