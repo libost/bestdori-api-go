@@ -37,16 +37,8 @@ type Character struct {
 	SdAssetBundleName    string   `json:"sdAssetBundleName"`
 	DefaultCostumeId     int      `json:"defaultCostumeId"`
 	SeasonCostumeListMap struct {
-		Entries struct {
-			Season_3 struct {
-				Entries []CharacterSeasonCostume `json:"entries"`
-			} `json:"season_3"`
-			Season_2 struct {
-				Entries []CharacterSeasonCostume `json:"entries"`
-			} `json:"season_2"`
-			Season_1 struct {
-				Entries []CharacterSeasonCostume `json:"entries"`
-			} `json:"season_1"`
+		Entries map[string]struct {
+			Entries []CharacterSeasonCostume `json:"entries"`
 		} `json:"entries"`
 	} `json:"seasonCostumeListMap"`
 	Ruby    []string `json:"ruby"`

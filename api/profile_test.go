@@ -220,7 +220,7 @@ func TestEventPlanWithProfile(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Sanitize returned an error: %v", err)
 			}
-			eventPlan, err := sanitized.GetEventPlan(t.Context(), "311", "", EventLiveOpts{})
+			eventPlan, err := sanitized.GetEventPlan(t.Context(), "311", "306", EventLiveOpts{})
 			if err != nil {
 				t.Fatalf("GetEventPlan returned an error: %v", err)
 			}
@@ -231,6 +231,9 @@ func TestEventPlanWithProfile(t *testing.T) {
 				t.Fatalf("GetEventPlan returned the wrong team size. Expected: 5, Got: %d", len(eventPlan.Team))
 			}
 			t.Log(eventPlan)
+			if err := saveToFile(eventPlan, "event_plan.json"); err != nil {
+				t.Fatalf("saveToFile returned an error: %v", err)
+			}
 			return
 		}
 	}

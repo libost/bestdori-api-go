@@ -369,7 +369,7 @@ func (s *SanitizedUserProfile) Desanitize() (*Profile, error) {
 // This function is primarily intended for testing purposes and may contain sensitive information. Ensure that the file is stored securely and not shared publicly.
 //
 // Therefore, it is possible that this function will be removed in the future without notice. Use it with caution.
-func saveToFile(profile *SanitizedUserProfile, filename string) error {
+func saveToFile(profile any, filename string) error {
 	file, err := os.Create(filename)
 	if err != nil {
 		return err
