@@ -11,9 +11,9 @@ import (
 )
 
 var (
-	ErrBandNotFound   = errors.New("band not found")
-	ErrNotValidBandId = errors.New("not a valid band id")
-	ErrNoBandLogo     = errors.New("no band logo available")
+	ErrBandNotFound   = errors.New("band not found")         // ErrBandNotFound is returned when a band with the specified ID does not exist in the BandsMap.
+	ErrNotValidBandId = errors.New("not a valid band id")    // ErrNotValidBandId is returned when the provided band ID is not a valid integer string.
+	ErrNoBandLogo     = errors.New("no band logo available") // ErrNoBandLogo is returned when no band logo is available for the specified band.
 )
 
 type Bands struct {

@@ -14,8 +14,8 @@ import (
 )
 
 var (
-	ErrComicNotFound   = errors.New("comic not found")
-	ErrNotValidComicId = errors.New("not a valid comic id")
+	ErrComicNotFound   = errors.New("comic not found")      // ErrComicNotFound is returned when a comic with the specified ID does not exist in the ComicsMap.
+	ErrNotValidComicId = errors.New("not a valid comic id") // ErrNotValidComicId is returned when the provided comic ID is not a valid integer string.
 )
 
 type ComicsMap map[string]Comics

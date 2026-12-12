@@ -15,9 +15,9 @@ import (
 )
 
 var (
-	ErrCardNotFound      = errors.New("card not found")
-	ErrNotValidCardId    = errors.New("not a valid card id")
-	ErrThumbnailNotFound = errors.New("thumbnail not found")
+	ErrCardNotFound      = errors.New("card not found")      // ErrCardNotFound is returned when a card with the specified ID does not exist in the CardsMap.
+	ErrNotValidCardId    = errors.New("not a valid card id") // ErrNotValidCardId is returned when the provided card ID is not a valid integer string.
+	ErrThumbnailNotFound = errors.New("thumbnail not found") // ErrThumbnailNotFound is returned when the thumbnail for the specified card is not found.
 )
 
 type Cards struct {
