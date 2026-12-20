@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strconv"
 	"time"
 )
@@ -19,13 +20,14 @@ var (
 	ErrNilCtx = errors.New("context is nil")
 	// ErrNoUsernameOrPassword is returned when a username or password is not provided for login.
 	ErrNoUsernameOrPassword = errors.New("username and password must be provided")
+	ErrLoginRequired        = errors.New("login required for this operation")
 )
 
 const (
 	areaItemsURL  = "https://bestdori.com/api/areaItems/main.5.json"
 	bandsURL      = "https://bestdori.com/api/bands/all.1.json"
 	cardsURL      = "https://bestdori.com/api/cards/all.5.json"
-	charactersURL = "https://bestdori.com/api/characters/main.3.json"
+	charactersURL = "https://bestdori.com/api/characters/all.5.json"
 	eventsURL     = "https://bestdori.com/api/events/all.5.json"
 	newsURL       = "https://bestdori.com/api/news/dynamic/recent.json"
 	skillsURL     = "https://bestdori.com/api/skills/all.10.json"
@@ -146,11 +148,12 @@ func (r Region) Tiers() []int {
 type Region string
 
 const (
-	RegionJP Region = "jp"
-	RegionEN Region = "en"
-	RegionKR Region = "kr"
-	RegionTW Region = "tw"
-	RegionCN Region = "cn"
+	RegionJP      Region = "jp"      // Represents the Japanese region.
+	RegionEN      Region = "en"      // Represents the English (International) region.
+	RegionKR      Region = "kr"      // Represents the Korean region. Be aware that the Korean server has been shut down in 2024.
+	RegionTW      Region = "tw"      // Represents the Taiwanese region.
+	RegionCN      Region = "cn"      // Represents the Chinese region.
+	RegionUnknown Region = "unknown" // Represents an unknown region. Only used for error handling and testing. You should NOT use this in production code.
 )
 
 func (r Region) String() string {
@@ -173,25 +176,12 @@ func (r *Region) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	switch regionStr {
-	case "jp":
-		*r = RegionJP
-	case "en":
-		*r = RegionEN
-	case "kr":
-		*r = RegionKR
-	case "tw":
-		*r = RegionTW
-	case "cn":
-		*r = RegionCN
-	default:
-		return fmt.Errorf("invalid region: %s", regionStr)
-	}
+	*r = regionHelper(indexHelper(regionStr))
 	return nil
 }
 
 func (r Region) MarshalJSON() ([]byte, error) {
-	return json.Marshal(string(r))
+	return json.Marshal(r.String())
 }
 
 // Any is a type that can hold any JSON value, including strings and numbers. It is used to handle fields that can have different types in the JSON data.
@@ -305,8 +295,20 @@ func (d Timeduration) MarshalJSON() ([]byte, error) {
 }
 
 type BestdoriAPIError struct {
-	StatusCode int
-	Message    string
+	StatusCode int    `json:"-"`
+	Message    string `json:"message ,omitempty"`
+	Err        error  `json:"-"`
+}
+
+func (e *BestdoriAPIError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("Bestdori API error: status code %d, message: %s, error: %v", e.StatusCode, e.Message, e.Err)
+	}
+	return fmt.Sprintf("Bestdori API error: status code %d, message: %s", e.StatusCode, e.Message)
+}
+
+func (e *BestdoriAPIError) Unwrap() error {
+	return e.Err
 }
 
 type Api struct {
@@ -351,7 +353,7 @@ func NewApiWithLogin(ctx context.Context, httpClient *http.Client, username, pas
 		return nil, fmt.Errorf("failed to marshal request body: %w", err)
 	}
 
-	resp, err := api.doWithBody(ctx, http.MethodPost, url, reqBodyJSON)
+	resp, err := api.do(ctx, http.MethodPost, url, "", reqBodyJSON)
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request: %w", err)
 	}
@@ -366,54 +368,41 @@ func NewApiWithLogin(ctx context.Context, httpClient *http.Client, username, pas
 
 var defaultApi = NewApi(nil)
 
-func (a *Api) do(ctx context.Context, method, requestURL string) (*http.Response, error) {
+// do sends an HTTP request with the specified method, URL, ETag, and body. It returns the HTTP response or an error if the request fails.
+//
+// Pass etag if you want to use the If-None-Match header for caching. Pass body if you want to send a request body (for POST, PUT, etc.).
+func (a *Api) do(ctx context.Context, method, requestURL, etag string, body []byte) (*http.Response, error) {
 	if a == nil || a.client == nil {
 		a = defaultApi
 	}
 	if ctx == nil {
 		return nil, ErrNilCtx
 	}
-	req, err := http.NewRequestWithContext(ctx, method, requestURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	return a.client.Do(req)
-}
 
-func (a *Api) update(ctx context.Context, method, requestURL, etag string) (*http.Response, error) {
-	if a == nil || a.client == nil {
-		a = defaultApi
-	}
-	if ctx == nil {
-		return nil, ErrNilCtx
-	}
-	req, err := http.NewRequestWithContext(ctx, method, requestURL, nil)
+	req, err := http.NewRequestWithContext(ctx, method, requestURL, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	return a.client.Do(req)
 }
 
-func (a *Api) doWithBody(ctx context.Context, method, requestURL string, body []byte) (*http.Response, error) {
-	if a == nil || a.client == nil {
-		a = defaultApi
+// IsLoggedIn checks if the API client is logged in by verifying the presence of a valid session cookie.
+func (a *Api) IsLoggedIn() bool {
+	if a.client.Jar == nil {
+		return false
 	}
-	if ctx == nil {
-		return nil, ErrNilCtx
-	}
-	req, err := http.NewRequestWithContext(ctx, method, requestURL, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	return a.client.Do(req)
+	cookies := a.client.Jar.Cookies(&url.URL{Scheme: "https", Host: "bestdori.com"})
+	return len(cookies) != 0
 }
 
 func isValidPNG(ctx context.Context, api *Api, url string) bool {
-	resp, err := api.do(ctx, http.MethodHead, url)
+	resp, err := api.do(ctx, http.MethodHead, url, "", nil)
 	if err != nil {
 		return false
 	}
@@ -421,10 +410,7 @@ func isValidPNG(ctx context.Context, api *Api, url string) bool {
 	if resp.StatusCode != http.StatusOK {
 		return false
 	}
-	if contentType := resp.Header.Get("Content-Type"); contentType != "image/png" {
-		return false
-	}
-	return true
+	return resp.Header.Get("Content-Type") == "image/png"
 }
 
 const (

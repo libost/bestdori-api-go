@@ -2,6 +2,9 @@ package api
 
 import "strings"
 
+// indexHelper maps a string to an index based on predefined cases. This function is case-insensitive and returns -1 for unrecognized strings.
+//
+// This function is capable of converting region codes, attribute names and song difficulties to their corresponding indices.
 func indexHelper(str string) int {
 	str = strings.ToLower(str)
 	switch str {
@@ -20,6 +23,9 @@ func indexHelper(str string) int {
 	}
 }
 
+// regionHelper maps an index to a Region based on predefined cases.
+//
+// This function returns RegionUnknown for unrecognized indices.
 func regionHelper(idx int) Region {
 	switch idx {
 	case 0:
@@ -33,6 +39,6 @@ func regionHelper(idx int) Region {
 	case 4:
 		return RegionKR
 	default:
-		return ""
+		return RegionUnknown
 	}
 }

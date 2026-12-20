@@ -11,13 +11,14 @@ import (
 )
 
 var (
-	ErrBandNotFound   = errors.New("band not found")         // ErrBandNotFound is returned when a band with the specified ID does not exist in the BandsMap.
-	ErrNotValidBandId = errors.New("not a valid band id")    // ErrNotValidBandId is returned when the provided band ID is not a valid integer string.
-	ErrNoBandLogo     = errors.New("no band logo available") // ErrNoBandLogo is returned when no band logo is available for the specified band.
+	ErrBandNotFound      = errors.New("band not found")         // ErrBandNotFound is returned when a band with the specified ID does not exist in the BandsMap.
+	ErrNotValidBandId    = errors.New("not a valid band id")    // ErrNotValidBandId is returned when the provided band ID is not a valid integer string.
+	ErrNoBandLogo        = errors.New("no band logo available") // ErrNoBandLogo is returned when no band logo is available for the specified band.
+	ErrBandNotApplicable = errors.New("band not applicable")    // ErrBandNotApplicable is returned when the band is not applicable for the given context (e.g., a song or character does not belong to any band). It is common for characters with type `common`.
 )
 
 type Bands struct {
-	BandName []string `json:"bandName"`
+	BandName []string `json:"bandName"` // BandName is a slice of strings representing the names of the band in different regions. The index corresponds to the region index.
 }
 
 type BandsMap map[string]Bands
@@ -43,7 +44,10 @@ func (s *Song) GetBandName(ctx context.Context, region Region) (string, error) {
 }
 
 func getBandName(ctx context.Context, api *Api, bandID int, region Region) (string, error) {
-	resp, err := api.do(ctx, http.MethodGet, bandsURL)
+	if bandID < 1 || bandID > len(bandFrames) {
+		return "", ErrBandNotApplicable
+	}
+	resp, err := api.do(ctx, http.MethodGet, bandsURL, "", nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to make request: %w", err)
 	}
@@ -108,7 +112,7 @@ func (c *Character) GetBandLogoFile(ctx context.Context) ([]byte, error) {
 	if url == "" {
 		return nil, ErrNoBandLogo
 	}
-	resp, err := c.api.do(ctx, http.MethodGet, url)
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +130,7 @@ func (c *Characters) GetBandLogoFile(ctx context.Context) ([]byte, error) {
 	if url == "" {
 		return nil, ErrNoBandLogo
 	}
-	resp, err := c.api.do(ctx, http.MethodGet, url)
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +148,7 @@ func (s *Songs) GetBandLogoFile(ctx context.Context) ([]byte, error) {
 	if url == "" {
 		return nil, ErrNoBandLogo
 	}
-	resp, err := s.api.do(ctx, http.MethodGet, url)
+	resp, err := s.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +166,7 @@ func (s *Song) GetBandLogoFile(ctx context.Context) ([]byte, error) {
 	if url == "" {
 		return nil, ErrNoBandLogo
 	}
-	resp, err := s.api.do(ctx, http.MethodGet, s.GetBandLogoURL())
+	resp, err := s.api.do(ctx, http.MethodGet, s.GetBandLogoURL(), "", nil)
 	if err != nil {
 		return nil, err
 	}

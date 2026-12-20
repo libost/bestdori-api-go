@@ -29,4 +29,8 @@ func TestNewClientWithLogin(t *testing.T) {
 	if client == nil {
 		t.Error("Expected non-nil client")
 	}
+	if !client.IsLoggedIn() {
+		t.Error("Expected logged-in client")
+	}
+
 }

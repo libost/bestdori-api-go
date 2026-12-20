@@ -74,19 +74,19 @@ func (a *Api) GetUserProfile(ctx context.Context) (*UserProfile, error) {
 		return nil, ErrNoCookies
 	}
 	url := "https://bestdori.com/api/user/profiles"
-	resp, err := a.do(ctx, http.MethodGet, url)
+	resp, err := a.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	var userProfile UserProfile
+	var userProfile *UserProfile
 	if err = json.UnmarshalRead(resp.Body, &userProfile); err != nil {
 		return nil, err
 	}
 	for i := range userProfile.Profiles {
 		userProfile.Profiles[i].api = a
 	}
-	return &userProfile, nil
+	return userProfile, nil
 }
 
 func decodeUserProfile(ids string) ([]uint16, error) {
@@ -166,7 +166,7 @@ func (a *Api) UploadUserProfile(ctx context.Context, userProfile *UserProfile) e
 	if err != nil {
 		return err
 	}
-	resp, err := a.doWithBody(ctx, http.MethodPost, url, body)
+	resp, err := a.do(ctx, http.MethodPost, url, "", body)
 	if err != nil {
 		return err
 	}
@@ -581,7 +581,7 @@ func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string,
 		}
 		candidates = append(candidates, eventCandidate{
 			id: card.ID, character: summary.CharacterID, band: bandID, bonus: bonus,
-			attribute: strings.ToLower(summary.GetAttribute()), stats: stats,
+			attribute: strings.ToLower(summary.GetAttribute().String()), stats: stats,
 			skillID: summary.SkillID, skillLevel: card.Skill + 1,
 		})
 	}

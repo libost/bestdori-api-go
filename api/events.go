@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -46,8 +45,8 @@ type Events struct {
 }
 
 type Attributes struct {
-	Attribute string `json:"attribute"`
-	Percent   int    `json:"percent"`
+	Attribute AttributeType `json:"attribute"`
+	Percent   int           `json:"percent"`
 }
 
 type EventsCharacters struct {
@@ -148,9 +147,9 @@ type EventLimitBreaks struct {
 }
 
 type EventAttribute struct {
-	EventID   int    `json:"eventId"`
-	Attribute string `json:"attribute"`
-	Percent   int    `json:"percent"`
+	EventID   int           `json:"eventId"`
+	Attribute AttributeType `json:"attribute"`
+	Percent   int           `json:"percent"`
 }
 
 type EventTracker struct {
@@ -177,7 +176,7 @@ type RatesMap []Rates
 //
 // It returns a pointer to the EventsMap and an error if any occurs during the API request or JSON unmarshalling.
 func (a *Api) InitEvents(ctx context.Context) (*EventsMap, error) {
-	resp, err := a.do(ctx, http.MethodGet, eventsURL)
+	resp, err := a.do(ctx, http.MethodGet, eventsURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +211,7 @@ func (e *EventsMap) UpdateEvents(ctx context.Context) error {
 		}
 		break
 	}
-	resp, err := api.update(ctx, http.MethodGet, eventsURL, etag)
+	resp, err := api.do(ctx, http.MethodGet, eventsURL, etag, nil)
 	if err != nil {
 		return err
 	}
@@ -281,7 +280,7 @@ func (r *RecentEvents) GetEvent(ctx context.Context) (*Event, error) {
 
 func getEvent(ctx context.Context, api *Api, eventID string) (*Event, error) {
 	url := "https://bestdori.com/api/events/" + eventID + ".json"
-	resp, err := api.do(ctx, http.MethodGet, url)
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -336,11 +335,11 @@ func (e *Events) GetType(region Region) string {
 }
 
 // GetAttribute returns the attribute and its bonus percentage for the event.
-func (e *Events) GetAttribute() (string, int) {
+func (e *Events) GetAttribute() (AttributeType, int) {
 	if len(e.Attributes) == 0 {
 		return "", 0
 	}
-	return strings.ToUpper(e.Attributes[0].Attribute), e.Attributes[0].Percent
+	return e.Attributes[0].Attribute, e.Attributes[0].Percent
 }
 
 // GetEventCharacters returns the list of event characters for the given region.
@@ -428,11 +427,11 @@ func (e *Event) GetType(region Region) string {
 }
 
 // GetAttribute returns the attribute and its bonus percentage for the event.
-func (e *Event) GetAttribute() (string, int) {
+func (e *Event) GetAttribute() (AttributeType, int) {
 	if len(e.Attributes) == 0 {
 		return "", 0
 	}
-	return strings.ToUpper(e.Attributes[0].Attribute), e.Attributes[0].Percent
+	return e.Attributes[0].Attribute, e.Attributes[0].Percent
 }
 
 // GetEventCharacters returns the list of event characters.
@@ -505,7 +504,7 @@ func (e *Event) GetAttributesAndCharatersBonus() int {
 }
 
 func getBannerFile(ctx context.Context, api *Api, url string) ([]byte, error) {
-	resp, err := api.do(ctx, http.MethodGet, url)
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -520,7 +519,7 @@ func getBannerFile(ctx context.Context, api *Api, url string) ([]byte, error) {
 }
 
 func getRates(ctx context.Context, api *Api) (RatesMap, error) {
-	resp, err := api.do(ctx, http.MethodGet, ratesURL)
+	resp, err := api.do(ctx, http.MethodGet, ratesURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -659,7 +658,7 @@ func (r *Rates) GetPredictCutoffWithSummary(ctx context.Context, events Events) 
 }
 
 func getPredictCutoff(ctx context.Context, api *Api, rate float64, url string, timeStart, timeEnd int64) (EventTracker, EventPredictedTracker, error) {
-	resp, err := api.do(ctx, http.MethodGet, url)
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return EventTracker{}, EventPredictedTracker{}, err
 	}

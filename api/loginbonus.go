@@ -65,7 +65,7 @@ type LoginBonusesMap map[string]LoginBonuses
 
 // InitLoginBonuses initializes the login bonuses map by fetching the data from the API. It returns a pointer to the LoginBonusesMap and an error if any occurred during the process.
 func (a *Api) InitLoginBonuses(ctx context.Context) (*LoginBonusesMap, error) {
-	resp, err := a.do(ctx, http.MethodGet, loginBonusURL)
+	resp, err := a.do(ctx, http.MethodGet, loginBonusURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (l *LoginBonusesMap) UpdateLoginBonuses(ctx context.Context) error {
 		}
 		break
 	}
-	resp, err := api.update(ctx, http.MethodGet, loginBonusURL, etag)
+	resp, err := api.do(ctx, http.MethodGet, loginBonusURL, etag, nil)
 	if err != nil {
 		return err
 	}
@@ -201,7 +201,7 @@ func (l *LoginBonuses) GetBannerFile(ctx context.Context, region Region) ([]byte
 	if url == "" {
 		return nil, fmt.Errorf("no banner URL available for region %s", region.String())
 	}
-	resp, err := l.api.do(ctx, http.MethodGet, url)
+	resp, err := l.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +220,7 @@ func (l *LoginBonuses) GetLoginBonus(ctx context.Context) (*LoginBonus, error) {
 // GetLoginBonus retrieves a specific login bonus by its ID. It returns a pointer to the LoginBonus struct and an error if any occurred during the process.
 func (a *Api) GetLoginBonus(ctx context.Context, loginBonusID string) (*LoginBonus, error) {
 	url := fmt.Sprintf("https://bestdori.com/api/loginCampaigns/%s.json", loginBonusID)
-	resp, err := a.do(ctx, http.MethodGet, url)
+	resp, err := a.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +289,7 @@ func (l *LoginBonus) GetBannerFile(ctx context.Context, region Region) ([]byte, 
 	if url == "" {
 		return nil, fmt.Errorf("no banner URL available for region %s", region.String())
 	}
-	resp, err := l.api.do(ctx, http.MethodGet, url)
+	resp, err := l.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}

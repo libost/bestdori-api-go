@@ -38,13 +38,13 @@ func TestGetCardById(t *testing.T) {
 	if hina947.GetRarity() != 4 {
 		t.Fatalf("Expected card rarity 4 , got '%d'", hina947.GetRarity())
 	}
-	if hina947.GetAttribute() != "PURE" {
+	if hina947.GetAttribute() != AttributeTypePure {
 		t.Fatalf("Expected card attribute 'PURE', got '%s'", hina947.GetAttribute())
 	}
 	if hina947.GetReleaseTime(RegionCN).Format("2006-01-02 15:04:05") != "2021-08-17 05:00:00" {
 		t.Fatalf("Expected card release time '2021-08-17 05:00:00', got '%s'", hina947.GetReleaseTime(RegionCN).Format("2006-01-02 15:04:05"))
 	}
-	if hina947.GetType() != "permanent" {
+	if hina947.GetType() != CardTypePermanent {
 		t.Fatalf("Expected card type 'permanent', got '%s'", hina947.GetType())
 	}
 	if hina947.GetLevelLimit() != 50 {
@@ -234,7 +234,7 @@ func TestGetCardById(t *testing.T) {
 	if cardtest.GetArtsURL(t.Context(), RegionCN, CardStatusAfterTraining) != "https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png" {
 		t.Fatalf("Expected card arts URL 'https://bestdori.com/assets/cn/characters/resourceset/res017040_rip/card_after_training.png', got '%s'", cardtest.GetArtsURL(t.Context(), RegionCN, CardStatusAfterTraining))
 	}
-	if cardtest.GetAttribute() != "PURE" {
+	if cardtest.GetAttribute() != AttributeTypePure {
 		t.Fatalf("Expected card attribute 'PURE', got '%s'", cardtest.GetAttribute())
 	}
 	if attr, err := cardtest.GetAttributeIconFile(t.Context()); err != nil || attr == nil {
@@ -261,7 +261,7 @@ func TestGetCardById(t *testing.T) {
 	if cardtest.GetReleaseTime(RegionCN).Format("2006-01-02 15:04:05") != "2021-08-17 05:00:00" {
 		t.Fatalf("Expected card release time '2021-08-17 05:00:00', got '%s'", cardtest.GetReleaseTime(RegionCN).Format("2006-01-02 15:04:05"))
 	}
-	if cardtest.GetType() != "permanent" {
+	if cardtest.GetType() != CardTypePermanent {
 		t.Fatalf("Expected card type 'permanent', got '%s'", cardtest.GetType())
 	}
 	if cardtest.GetSkillName(RegionCN) != "很噜♪的要求" {

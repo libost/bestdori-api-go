@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"strconv"
@@ -12,16 +13,22 @@ import (
 )
 
 type Characters struct {
-	api           *Api
-	id            string
-	etag          string
-	CharacterType string   `json:"characterType"`
-	CharacterName []string `json:"characterName"`
-	FirstName     []string `json:"firstName"`
-	LastName      []string `json:"lastName"`
-	Nickname      []string `json:"nickname"`
-	BandID        int      `json:"bandId"`
-	ColorCode     string   `json:"colorCode"`
+	api                  *Api
+	id                   string
+	etag                 string
+	CharacterType        string   `json:"characterType"`
+	CharacterName        []string `json:"characterName"`
+	FirstName            []string `json:"firstName"`
+	LastName             []string `json:"lastName"`
+	Nickname             []string `json:"nickname"`
+	BandID               int      `json:"bandId"`
+	ColorCode            string   `json:"colorCode"`
+	SeasonCostumeListMap struct {
+		// Entries is a map where the key is the season costume type (e.g., "season_1", "season_2", "season_3") and the value is a struct containing a slice of CharacterSeasonCostume entries for that season costume type.
+		Entries map[string]struct {
+			Entries []CharacterSeasonCostume `json:"entries"`
+		} `json:"entries"`
+	} `json:"seasonCostumeListMap"`
 }
 
 type CharactersMap map[string]Characters
@@ -53,11 +60,11 @@ type Character struct {
 		School           []string `json:"school"`
 		SchoolCls        []string `json:"schoolCls"`
 		// SchoolYear can be int or string
-		SchoolYear    []Any     `json:"schoolYear"`
-		Part          string    `json:"part"`
-		Birthday      Timestamp `json:"birthday"`
-		Constellation string    `json:"constellation"`
-		Height        int       `json:"height"`
+		SchoolYear    []Any                  `json:"schoolYear"`
+		Part          string                 `json:"part"`
+		Birthday      Timestamp              `json:"birthday"`
+		Constellation CharacterConstellation `json:"constellation"`
+		Height        int                    `json:"height"`
 	} `json:"profile"`
 }
 
@@ -77,7 +84,7 @@ type CharacterSeasonCostume struct {
 //
 // If there is an error during the API request or JSON unmarshalling, it returns an error.
 func (a *Api) InitCharacters(ctx context.Context) (*CharactersMap, error) {
-	resp, err := a.do(ctx, http.MethodGet, charactersURL)
+	resp, err := a.do(ctx, http.MethodGet, charactersURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +121,7 @@ func (c *CharactersMap) UpdateCharacters(ctx context.Context) error {
 	if api == nil {
 		return errors.New("api is nil")
 	}
-	resp, err := api.update(ctx, http.MethodGet, charactersURL, etag)
+	resp, err := api.do(ctx, http.MethodGet, charactersURL, etag, nil)
 	if err != nil {
 		return err
 	}
@@ -200,7 +207,7 @@ func (e *EventsCharacters) GetCharacter(ctx context.Context) (*Character, int, e
 
 func getCharacter(ctx context.Context, api *Api, characterID string) (*Character, error) {
 	url := "https://bestdori.com/api/characters/" + characterID + ".json"
-	resp, err := api.do(ctx, http.MethodGet, url)
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -356,26 +363,26 @@ func (c *Character) GetSchoolYear(region Region) string {
 	return c.Profile.SchoolYear[region.Idx()].String()
 }
 
+// CharacterRolePart represents the role part of a character in a band. It is used to categorize characters based on their musical role within the band.
 type CharacterRolePart string
 
 const (
-	CharacterRolePartVocal          CharacterRolePart = "vocal"
-	CharacterRolePartGuitar         CharacterRolePart = "guitar"
-	CharacterRolePartBase           CharacterRolePart = "base"
-	CharacterRolePartDrum           CharacterRolePart = "drum"
-	CharacterRolePartKeyboard       CharacterRolePart = "keyboard"
-	CharacterRolePartDJ             CharacterRolePart = "dj"
-	CharacterRolePartViolin         CharacterRolePart = "violin"
-	CharacterRolePartNotImplemented CharacterRolePart = "not_implemented" // CharacterRolePartNotImplemented is used when the character role part is not implemented in the API response. This is a placeholder for future expansion and should be handled gracefully in the code.
+	CharacterRolePartVocal          CharacterRolePart = "vocal"           // CharacterRolePartVocal represents the vocal role part of a character in a band. It indicates that the character is primarily responsible for singing and performing vocals in the band's music.
+	CharacterRolePartGuitar         CharacterRolePart = "guitar"          // CharacterRolePartGuitar represents the guitar role part of a character in a band. It indicates that the character is primarily responsible for playing the guitar in the band's music.
+	CharacterRolePartBase           CharacterRolePart = "base"            // CharacterRolePartBase represents the bass role part of a character in a band. It indicates that the character is primarily responsible for playing the bass guitar in the band's music.
+	CharacterRolePartDrum           CharacterRolePart = "drum"            // CharacterRolePartDrum represents the drum role part of a character in a band. It indicates that the character is primarily responsible for playing the drums in the band's music.
+	CharacterRolePartKeyboard       CharacterRolePart = "keyboard"        // CharacterRolePartKeyboard represents the keyboard role part of a character in a band. It indicates that the character is primarily responsible for playing the keyboard or synthesizer in the band's music.
+	CharacterRolePartDJ             CharacterRolePart = "dj"              // CharacterRolePartDJ represents the DJ role part of a character in a band. It indicates that the character is primarily responsible for DJing and electronic music production in the band's music.
+	CharacterRolePartViolin         CharacterRolePart = "violin"          // CharacterRolePartViolin represents the violin role part of a character in a band. It indicates that the character is primarily responsible for playing the violin in the band's music.
+	CharacterRolePartNotImplemented CharacterRolePart = "not-implemented" // CharacterRolePartNotImplemented is used when the character role part is not implemented in the API response. This is a placeholder for future expansion and should be handled gracefully in the code.
 )
 
 // GetPart returns a slice of CharacterRolePart representing the character's role parts.
 func (c *Character) GetPart() []CharacterRolePart {
 	s := c.Profile.Part
 	result := make([]CharacterRolePart, 0)
-	parts := strings.SplitSeq(s, "_")
-	for part := range parts {
-		rolePart := CharacterRolePart(part)
+	for part := range strings.SplitSeq(s, "_") {
+		rolePart := CharacterRolePart(strings.ToLower(part))
 		switch rolePart {
 		case CharacterRolePartVocal, CharacterRolePartGuitar, CharacterRolePartBase,
 			CharacterRolePartDrum, CharacterRolePartKeyboard, CharacterRolePartDJ,
@@ -401,6 +408,7 @@ func (c *Character) GetBirthday() (time.Month, int) {
 	return month, day
 }
 
+// CharacterConstellation represents the zodiac sign of a character. It is used to categorize characters based on their astrological sign.
 type CharacterConstellation string
 
 const (
@@ -418,7 +426,30 @@ const (
 	CharacterConstellationPisces      CharacterConstellation = "pisces"
 )
 
+func (cc CharacterConstellation) String() string {
+	return string(cc)
+}
+
+func (cc CharacterConstellation) MarshalJSON() ([]byte, error) {
+	return json.Marshal(cc.String())
+}
+
+func (cc *CharacterConstellation) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	s = strings.ToLower(s)
+	switch s {
+	case "aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces":
+		*cc = CharacterConstellation(s)
+	default:
+		return fmt.Errorf("invalid CharacterConstellation value: %s", s)
+	}
+	return nil
+}
+
 // GetConstellation returns the character's constellation.
 func (c *Character) GetConstellation() CharacterConstellation {
-	return CharacterConstellation(c.Profile.Constellation)
+	return c.Profile.Constellation
 }

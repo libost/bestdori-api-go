@@ -14,7 +14,7 @@ func TestEventsAttributesUnmarshal(t *testing.T) {
 	}
 
 	attribute, percent := events.GetAttribute()
-	if attribute != "PURE" || percent != 10 {
+	if attribute != AttributeTypePure || percent != 10 {
 		t.Fatalf("Expected event attribute to be 'PURE' and percent to be 10, got '%s' and %d", attribute, percent)
 	}
 }
@@ -56,7 +56,7 @@ func TestGetEventById(t *testing.T) {
 		t.Fatal("Expected event banner file to be non-empty")
 	}
 	attr, percent := event.GetAttribute()
-	if attr != "PURE" || percent != 10 {
+	if attr != AttributeTypePure || percent != 10 {
 		t.Fatalf("Expected event attribute to be 'PURE' and percent to be 10, got '%s' and %d", attr, percent)
 	}
 	if event.GetStartTime(RegionCN).Format("2006-01-02 15:04:05") != "2026-05-26 02:00:00" {
@@ -94,7 +94,7 @@ func TestGetEventById(t *testing.T) {
 	if cutoff, predict, err := rate[0].GetPredictCutoff(t.Context(), *eventDetail); err != nil || len(cutoff.Cutoffs) == 0 || len(predict.PredictCutoff) == 0 {
 		t.Fatalf("Expected no error, and non-nil cutoff and predict, got error: %v, cutoff: %v, predict: %v", err, cutoff, predict)
 	}
-	if attr, percent := eventDetail.GetAttribute(); attr != "PURE" || percent != 10 {
+	if attr, percent := eventDetail.GetAttribute(); attr != AttributeTypePure || percent != 10 {
 		t.Fatalf("Expected attribute `PURE` and percent 10, got attribute: %s, percent: %d", attr, percent)
 	}
 	if eventDetail.GetStartTime(RegionCN).Format("2006-01-02 15:04:05") != "2026-05-26 02:00:00" {

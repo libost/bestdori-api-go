@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -22,7 +23,7 @@ type Gachas struct {
 	GachaName             []string    `json:"gachaName"`
 	PublishedAt           []Timestamp `json:"publishedAt"`
 	ClosedAt              []Timestamp `json:"closedAt"`
-	Type                  string      `json:"type"`
+	Type                  GachaType   `json:"type"`
 	NewCards              []NewCards  `json:"newCards"`
 }
 
@@ -66,8 +67,8 @@ type Gacha struct {
 	Description           []string              `json:"description"`
 	Annotation            []string              `json:"annotation"`
 	GachaPeriod           []string              `json:"gachaPeriod"`
-	GachaType             string                `json:"gachaType"`
-	Type                  string                `json:"type"`
+	GachaType             GachaTypeGacha        `json:"gachaType"`
+	Type                  GachaType             `json:"type"`
 	NewCards              []NewCards            `json:"newCards"`
 	Information           struct {
 		Description   []string `json:"description"`
@@ -104,9 +105,75 @@ type GachaPaymentMethods struct {
 	DiscountType     int    `json:"discountType"`
 }
 
+type GachaType string
+
+const (
+	GachaTypePermanent GachaType = "permanent"
+	GachaTypeLimited   GachaType = "limited"
+	GachaTypeDreamFes  GachaType = "dreamfes"
+	GachaTypeKiraFes   GachaType = "kirafes"
+	GachaTypeBirthday  GachaType = "birthday"
+	GachaTypeMiracle   GachaType = "miracle"
+	GachaTypeSpecial   GachaType = "special"
+	GachaTypeFree      GachaType = "free"
+)
+
+func (g GachaType) String() string {
+	return string(g)
+}
+
+func (g *GachaType) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	s = strings.ToLower(s)
+	switch s {
+	case "permanent", "limited", "dreamfes", "kirafes", "birthday", "miracle", "special", "free":
+		*g = GachaType(s)
+	default:
+		return fmt.Errorf("invalid GachaType value: %s", s)
+	}
+	return nil
+}
+
+func (g GachaType) MarshalJSON() ([]byte, error) {
+	return json.Marshal(g.String())
+}
+
+type GachaTypeGacha string
+
+const (
+	GachaTypeGachaNormal GachaTypeGacha = "normal"
+	GachaTypeGachaFree   GachaTypeGacha = "free"
+)
+
+func (g GachaTypeGacha) String() string {
+	return string(g)
+}
+
+func (g *GachaTypeGacha) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	s = strings.ToLower(s)
+	switch s {
+	case "normal", "free":
+		*g = GachaTypeGacha(s)
+	default:
+		return fmt.Errorf("invalid GachaTypeGacha value: %s", s)
+	}
+	return nil
+}
+
+func (g GachaTypeGacha) MarshalJSON() ([]byte, error) {
+	return json.Marshal(g.String())
+}
+
 // InitGachas initializes the GachasMap by fetching data from the API and populating the GachasMap. It returns an error if the request fails or if the response cannot be unmarshaled.
 func (a *Api) InitGachas(ctx context.Context) (*GachasMap, error) {
-	resp, err := a.do(ctx, http.MethodGet, gachaURL)
+	resp, err := a.do(ctx, http.MethodGet, gachaURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +208,7 @@ func (g *GachasMap) UpdateGachas(ctx context.Context) error {
 		}
 		break
 	}
-	resp, err := api.update(ctx, http.MethodGet, gachaURL, etag)
+	resp, err := api.do(ctx, http.MethodGet, gachaURL, etag, nil)
 	if err != nil {
 		return err
 	}
@@ -194,7 +261,7 @@ func (g *GachasMap) GetGachaTitleMap() []GachaTitleMap {
 
 // GetGacha retrieves a specific Gacha by its ID. It returns an error if the Gacha is not found or if the API call fails.
 func (a *Api) GetGacha(ctx context.Context, gachaID string) (*Gacha, error) {
-	resp, err := a.do(ctx, http.MethodGet, "https://bestdori.com/api/gacha/"+gachaID+".json")
+	resp, err := a.do(ctx, http.MethodGet, "https://bestdori.com/api/gacha/"+gachaID+".json", "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -262,12 +329,12 @@ func (g *Gacha) GetCloseTime(region Region) time.Time {
 }
 
 // GetType retrieves the type of the Gachas.
-func (g *Gachas) GetType() string {
+func (g *Gachas) GetType() GachaType {
 	return g.Type
 }
 
 // GetType retrieves the type of the Gacha.
-func (g *Gacha) GetType() string {
+func (g *Gacha) GetType() GachaType {
 	return g.Type
 }
 
@@ -327,7 +394,7 @@ func (g *Gacha) GetBannerFile(ctx context.Context, region Region) ([]byte, error
 }
 
 func getGachaBannerFile(ctx context.Context, api *Api, url string) ([]byte, error) {
-	resp, err := api.do(ctx, http.MethodGet, url)
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}

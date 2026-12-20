@@ -10,6 +10,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -18,7 +19,7 @@ type Songs struct {
 	api  *Api
 	etag string
 	// `normal` for og, `anime` for covers and `tie-up` for extras
-	Tag         string                         `json:"tag"`
+	Tag         SongTag                        `json:"tag"`
 	BandID      int                            `json:"bandId"`
 	JacketImage []string                       `json:"jacketImage"`
 	MusicTitle  []string                       `json:"musicTitle"`
@@ -39,7 +40,7 @@ type Song struct {
 	api          *Api
 	BgmID        string                    `json:"bgmId"`
 	BgmFile      string                    `json:"bgmFile"`
-	Tag          string                    `json:"tag"`
+	Tag          SongTag                   `json:"tag"`
 	BandID       int                       `json:"bandId"`
 	Achievements []SongAchievementsData    `json:"achievements"`
 	JacketImage  []string                  `json:"jacketImage"`
@@ -98,9 +99,40 @@ type SongBpm []struct {
 	End   float64 `json:"end"`
 }
 
+type SongTag string
+
+const (
+	SongTagNormal SongTag = "normal" // original songs
+	SongTagAnime  SongTag = "anime"  // cover songs
+	SongTagTieUp  SongTag = "tie_up" // extra songs
+)
+
+func (s SongTag) String() string {
+	return string(s)
+}
+
+func (s *SongTag) UnmarshalJSON(data []byte) error {
+	var str string
+	if err := json.Unmarshal(data, &str); err != nil {
+		return err
+	}
+	str = strings.ToLower(str)
+	switch str {
+	case "normal", "anime", "tie_up":
+		*s = SongTag(str)
+	default:
+		return fmt.Errorf("invalid SongTag value: %s", str)
+	}
+	return nil
+}
+
+func (s SongTag) MarshalJSON() ([]byte, error) {
+	return json.Marshal(s.String())
+}
+
 // InitSongs initializes the SongsMap by fetching the song data from the API. It returns a pointer to the SongsMap and an error if any occurs during the API request or JSON unmarshalling.
 func (a *Api) InitSongs(ctx context.Context) (*SongsMap, error) {
-	resp, err := a.do(ctx, http.MethodGet, songsURL)
+	resp, err := a.do(ctx, http.MethodGet, songsURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +165,7 @@ func (s *SongsMap) UpdateSongs(ctx context.Context) error {
 		}
 		break
 	}
-	resp, err := api.update(ctx, http.MethodGet, songsURL, etag)
+	resp, err := api.do(ctx, http.MethodGet, songsURL, etag, nil)
 	if err != nil {
 		return err
 	}
@@ -193,7 +225,7 @@ func (s *SongsMap) GetSong(songId string) (*Songs, error) {
 // GetSongs retrieves the Song struct for the given song ID. It returns an error if the song ID is not found in the SongsMap.
 func (a *Api) GetSong(ctx context.Context, songId string) (*Song, error) {
 	url := "https://bestdori.com/api/songs/" + songId + ".json"
-	resp, err := a.do(ctx, http.MethodGet, url)
+	resp, err := a.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -213,12 +245,12 @@ func (s *Songs) GetSong(ctx context.Context) (*Song, error) {
 }
 
 // GetType returns the type of the song, which can be "normal" for original songs, "anime" for cover songs, or "tie-up" for extra songs.
-func (s *Songs) GetType() string {
+func (s *Songs) GetType() SongTag {
 	return s.Tag
 }
 
 // GetType returns the type of the song, which can be "normal" for original songs, "anime" for cover songs, or "tie-up" for extra songs.
-func (s *Song) GetType() string {
+func (s *Song) GetType() SongTag {
 	return s.Tag
 }
 
@@ -316,7 +348,7 @@ func (s *Songs) GetCoverImageFile(ctx context.Context, region Region, thumbnailT
 	if url == "" {
 		return nil, fmt.Errorf("invalid cover image URL for song %q in region %q", s.id, region.String())
 	}
-	resp, err := s.api.do(ctx, http.MethodGet, url)
+	resp, err := s.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +364,7 @@ func (s *Song) GetCoverImageFile(ctx context.Context, region Region, thumbnailTy
 	if url == "" {
 		return nil, fmt.Errorf("invalid cover image URL for song %q in region %q", s.id, region.String())
 	}
-	resp, err := s.api.do(ctx, http.MethodGet, url)
+	resp, err := s.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -449,7 +481,7 @@ func (s *Songs) GetSongFile(ctx context.Context, region Region) ([]byte, error) 
 }
 
 func getSongFile(ctx context.Context, api *Api, url string) ([]byte, error) {
-	resp, err := api.do(ctx, http.MethodGet, url)
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +553,7 @@ type SongChartSingle struct {
 	// Data is the song's file or fever sound effect, only present if Type is "System"
 	Data string `json:"data"`
 	// Lane is the lane of the note, only present if Type is "Single"
-	Lane int `json:"lane"`
+	Lane float64 `json:"lane"`
 	// Connections is how the long note or slide note is connected, only present if Type is "Long" or "Slide"
 	Connections []SongChartConnection `json:"connections"`
 	// Beat is the beat of the note, only present if Type is "Single"
@@ -534,13 +566,15 @@ type SongChartSingle struct {
 
 type SongChartConnection struct {
 	// Lane is the lane of the note
-	Lane int `json:"lane"`
+	Lane float64 `json:"lane"`
 	// Beat is the beat of the note
 	Beat float64 `json:"beat"`
 	// Flick is whether the note is a flick note, it is only present if true, and is omitted if false
 	Flick bool `json:"flick"`
 	// Skill is whether the note is a skill note, it is only present if true, and is omitted if false
 	Skill bool `json:"skill"`
+	// Hidden is whether the note is hidden, it is only present if true, and is omitted if false
+	Hidden bool `json:"hidden"`
 }
 
 // GetChart retrieves the chart data for the song at the specified difficulty level. It returns a SongChart, which is a slice of SongChartSingle, and an error if any occurs during the API request or JSON unmarshalling.
@@ -559,7 +593,7 @@ func (s *Songs) GetChart(ctx context.Context, difficulty Difficulty) (SongChart,
 
 func getChart(ctx context.Context, api *Api, songId string, difficulty Difficulty) (SongChart, error) {
 	url := fmt.Sprintf("https://bestdori.com/api/charts/%s/%s.json", songId, difficulty.String())
-	resp, err := api.do(ctx, http.MethodGet, url)
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -577,7 +611,7 @@ type TimedChartSingle struct {
 	// Type can be "Single" or "Slide" or "Fever_Start" or "Fever_End"
 	Type string `json:"type"`
 	// Lane is the lane of the note
-	Lane int `json:"lane"`
+	Lane float64 `json:"lane"`
 	// Time is the time of the note in milliseconds
 	Time int64 `json:"time"`
 	// Connections is how the long note or slide note is connected, only present if Type is "Slide"
@@ -590,13 +624,15 @@ type TimedChartSingle struct {
 
 type TimedChartConnection struct {
 	// Lane is the lane of the note
-	Lane int `json:"lane"`
+	Lane float64 `json:"lane"`
 	// Time is the time of the note in milliseconds
 	Time int64 `json:"time"`
 	// Flick is whether the note is a flick note, it is only present if true, and is omitted if false
 	Flick bool `json:"flick,omitempty"`
 	// Skill is whether the note is a skill note, it is only present if true, and is omitted if false
 	Skill bool `json:"skill,omitempty"`
+	// Hidden is whether the note is hidden, it is only present if true, and is omitted if false
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // ConvertToTimedChart converts the SongChart to a TimedChart by calculating the time of each note based on the BPM and beat information. It returns a TimedChart, which is a slice of TimedChartSingle, representing the notes with their corresponding times in milliseconds.
@@ -643,10 +679,11 @@ func (s *SongChart) ConvertToTimedChart() *TimedChart {
 			var connections []TimedChartConnection
 			for _, conn := range note.Connections {
 				connections = append(connections, TimedChartConnection{
-					Lane:  conn.Lane,
-					Time:  timeAt(conn.Beat),
-					Flick: conn.Flick,
-					Skill: conn.Skill,
+					Lane:   conn.Lane,
+					Time:   timeAt(conn.Beat),
+					Flick:  conn.Flick,
+					Skill:  conn.Skill,
+					Hidden: conn.Hidden,
 				})
 			}
 			timedChart = append(timedChart, TimedChartSingle{
@@ -724,6 +761,9 @@ func (t *TimedChart) GetSkillCoveredNotes(skillcount int, skillDuration time.Dur
 		}
 		if note.Type == "Slide" {
 			for _, conn := range note.Connections {
+				if conn.Hidden {
+					continue
+				}
 				if conn.Time >= skillStartTime && conn.Time <= skillEndTime {
 					coveredNotes++
 				}

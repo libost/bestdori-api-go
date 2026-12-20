@@ -6,3 +6,7 @@ linters:
       exclude-functions:
         - (io.Closer).Close
         - (*os.File).Close
+    forbidigo:
+      forbid:
+        - pattern: "^(fmt\\.Print(|f|ln)|print|println)$"
+          msg: "No printing to stdout/stderr. Use logging or return errors instead."

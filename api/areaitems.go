@@ -138,7 +138,7 @@ var (
 )
 
 func (a *Api) areaItemMaster(ctx context.Context) (map[int]areaItemMaster, error) {
-	resp, err := a.do(ctx, http.MethodGet, areaItemsURL)
+	resp, err := a.do(ctx, http.MethodGet, areaItemsURL, "", nil)
 	if err != nil {
 		return nil, err
 	}

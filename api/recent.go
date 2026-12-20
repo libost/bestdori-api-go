@@ -49,7 +49,7 @@ type RecentLoginBonus struct {
 
 // GetRecent retrieves the recent data from the API, including recent songs, events, gachas, and login bonuses. It returns a pointer to the Recent struct and an error if any occurs during the API request or JSON unmarshalling.
 func (a *Api) GetRecent(ctx context.Context) (*Recent, error) {
-	resp, err := a.do(ctx, http.MethodGet, newsURL)
+	resp, err := a.do(ctx, http.MethodGet, newsURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (a *Api) GetRecent(ctx context.Context) (*Recent, error) {
 
 // UpdateRecent updates the Recent struct with the latest data from the API. It uses the ETag header to check if the data has changed since the last update. If the data has not changed, it does nothing. If the data has changed, it updates the Recent struct with the new data and initializes the api field.
 func (r *Recent) UpdateRecent(ctx context.Context) error {
-	resp, err := r.api.update(ctx, http.MethodGet, newsURL, r.etag)
+	resp, err := r.api.do(ctx, http.MethodGet, newsURL, r.etag, nil)
 	if err != nil {
 		return err
 	}

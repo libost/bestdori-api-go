@@ -120,7 +120,7 @@ func resolveEventSongSkill(skill Skills, level, region int, unified bool) (event
 	effect := skill.ActivationEffect
 	var base, streak float64
 	perfectOnly := true
-	mark := func(kind string) { result.unmodeled = append(result.unmodeled, kind) }
+	mark := func(kind SkillEffectType) { result.unmodeled = append(result.unmodeled, kind.String()) }
 	for kind, entry := range effect.ActivateEffectTypes {
 		switch kind {
 		case "judge":
@@ -134,10 +134,10 @@ func resolveEventSongSkill(skill Skills, level, region int, unified bool) (event
 			continue
 		}
 		// The effect values are regional; only the duration is indexed by skill level.
-		if region >= len(entry.ActivateEffectValue) || entry.ActivateEffectValue[region] < 0 {
+		if region >= len(entry.ActivateEffectValue) || entry.ActivateEffectValue[region] == nil {
 			return eventSongSkill{}, fmt.Errorf("invalid regional value for %s", kind)
 		}
-		bonus := float64(entry.ActivateEffectValue[region]) / 100
+		bonus := float64(*entry.ActivateEffectValue[region]) / 100
 		switch kind {
 		case "score_over_life", "score_under_life":
 			mark(kind)
@@ -332,7 +332,7 @@ func scoreEventLineups(ctx context.Context, lineups []eventLineup, configs []are
 					unified = member.band == e.UnificationActivateConditionBandId
 				}
 				if e.UnificationActivateConditionType != "" {
-					unified = unified && strings.EqualFold(member.attribute, e.UnificationActivateConditionType)
+					unified = unified && strings.EqualFold(member.attribute, e.UnificationActivateConditionType.String())
 				}
 			}
 			resolved, err := resolveEventSongSkill(skill, card.skillLevel, region, unified)

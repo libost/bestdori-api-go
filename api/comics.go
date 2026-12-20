@@ -35,7 +35,7 @@ type Comics struct {
 //
 // It returns a pointer to the ComicsMap and an error if any occurs during the API request or JSON unmarshalling.
 func (a *Api) InitComics(ctx context.Context) (*ComicsMap, error) {
-	resp, err := a.do(ctx, http.MethodGet, comicsURL)
+	resp, err := a.do(ctx, http.MethodGet, comicsURL, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (c *ComicsMap) UpdateComics(ctx context.Context) error {
 		}
 		break
 	}
-	resp, err := api.update(ctx, http.MethodGet, comicsURL, etag)
+	resp, err := api.do(ctx, http.MethodGet, comicsURL, etag, nil)
 	if err != nil {
 		return err
 	}
@@ -163,7 +163,7 @@ func (c *Comics) GetComicURL(region Region) string {
 // It fetches the comic image from the URL returned by GetComicURL and returns the image data as a byte slice. If any error occurs during the API request or reading the response body, it returns an error.
 func (c *Comics) GetComicFile(ctx context.Context, region Region) ([]byte, error) {
 	url := c.GetComicURL(region)
-	resp, err := c.api.do(ctx, http.MethodGet, url)
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
 	}
