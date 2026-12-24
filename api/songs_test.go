@@ -1,7 +1,9 @@
 package api
 
 import (
+	"encoding/json/v2"
 	"math"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -295,7 +297,21 @@ func TestSongChartConversion(t *testing.T) {
 	if convertedChart == nil {
 		t.Fatal("Expected converted chart, got nil")
 	}
-	if err := saveChartToFile(*convertedChart, "converted_chart.json"); err != nil {
+	var saveToFile = func(profile any, filename string) error {
+		file, err := os.Create(filename)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+
+		data, err := json.Marshal(profile)
+		if err != nil {
+			return err
+		}
+		_, err = file.Write(data)
+		return err
+	}
+	if err := saveToFile(*convertedChart, "converted_chart.json"); err != nil {
 		t.Fatalf("Failed to save chart to file: %v", err)
 	}
 	var hasFeverStart, hasFeverEnd bool
@@ -404,7 +420,7 @@ func TestSongChartConversionWithTempoChanges(t *testing.T) {
 		t.Fatalf("ConvertToTimedChart = %v, want four entries", got)
 	}
 	entries := *got
-	times := []int64{entries[0].Time, entries[1].Time, entries[2].Connections[0].Time, entries[2].Connections[1].Time, entries[3].Time}
+	times := []int64{entries[0].Time, entries[2].Time, entries[1].Connections[0].Time, entries[1].Connections[1].Time, entries[3].Time}
 	if want := []int64{1000, 2000, 1500, 3000, 4000}; !slices.Equal(times, want) {
 		t.Fatalf("times = %v, want %v", times, want)
 	}

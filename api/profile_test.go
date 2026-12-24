@@ -122,6 +122,20 @@ func TestProfileSanitizeFull(t *testing.T) {
 	if len(profile.Profiles) == 0 {
 		t.Skip("GetUserProfile returned no profiles")
 	}
+	var saveToFile = func(profile any, filename string) error {
+		file, err := os.Create(filename)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+
+		data, err := json.Marshal(profile)
+		if err != nil {
+			return err
+		}
+		_, err = file.Write(data)
+		return err
+	}
 	for _, profile := range profile.Profiles {
 		if profile.Data.Cards.Ids != "" {
 			sanitized, err := profile.Sanitize()
@@ -214,6 +228,20 @@ func TestEventPlanWithProfile(t *testing.T) {
 	if len(profile.Profiles) == 0 {
 		t.Skip("GetUserProfile returned no profiles")
 	}
+	var saveToFile = func(profile any, filename string) error {
+		file, err := os.Create(filename)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+
+		data, err := json.Marshal(profile)
+		if err != nil {
+			return err
+		}
+		_, err = file.Write(data)
+		return err
+	}
 	for _, profile := range profile.Profiles {
 		if profile.Data.Cards.Ids != "" {
 			sanitized, err := profile.Sanitize()
@@ -231,6 +259,7 @@ func TestEventPlanWithProfile(t *testing.T) {
 				t.Fatalf("GetEventPlan returned the wrong team size. Expected: 5, Got: %d", len(eventPlan.Team))
 			}
 			t.Log(eventPlan)
+
 			if err := saveToFile(eventPlan, "event_plan.json"); err != nil {
 				t.Fatalf("saveToFile returned an error: %v", err)
 			}
@@ -501,7 +530,7 @@ func TestEventSongRankingReordersAfterRounding(t *testing.T) {
 	// Lineup A estimates higher, but each of its 90% bonuses rounds to zero.
 	a := eventLineup{ids: [5]int{1, 2, 3, 4, 5}, power: 3 * powerScale}
 	b := eventLineup{ids: [5]int{6, 7, 8, 9, 10}, power: 4 * powerScale}
-	ranking, err := scoreEventLineups(t.Context(), []eventLineup{a, b}, []areaItemConfig{{}}, cards, scorer, EventLiveOpts{}, 0, skills, nil)
+	ranking, err := scoreEventLineups(t.Context(), defaultApi, []eventLineup{a, b}, []areaItemConfig{{}}, cards, scorer, EventLiveOpts{}, 0, skills, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

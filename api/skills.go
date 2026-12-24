@@ -230,3 +230,17 @@ func (s *Skills) GetOnceEffect() OnceEffect {
 func (s *Skills) MaxLevel() int {
 	return len(s.Duration)
 }
+
+// GetSkills retrieves the SkillsMap from the API, which contains all the skills available in the game. It returns an error if the request fails or if the response cannot be parsed.
+func (a *Api) GetSkills(ctx context.Context) (SkillsMap, error) {
+	return a.fetchSkills(ctx)
+}
+
+// GetSkill retrieves the Skills struct for the given skill ID from the SkillsMap. It returns an error if the skill ID is not found in the map.
+func (s *SkillsMap) GetSkill(skillId string) (*Skills, error) {
+	skill, ok := (*s)[skillId]
+	if !ok {
+		return nil, fmt.Errorf("skill %q not found", skillId)
+	}
+	return &skill, nil
+}

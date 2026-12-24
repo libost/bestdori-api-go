@@ -2,6 +2,7 @@ package api
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -60,6 +61,32 @@ type songScoreNote struct {
 	ms    int64
 	skill bool
 	fever float64
+}
+
+func (e *EventSongRank) convertToSongScoreTeam(ctx context.Context, region Region) (SongScoreTeam, error) {
+	var team SongScoreTeam
+	team.BandPower = e.BandPower
+	cardMap, err := e.api.InitCards(ctx)
+	if err != nil {
+		return team, err
+	}
+	for i, id := range e.Team {
+		card, exists := cardMap.GetCard(id)
+		if exists != nil {
+			return team, fmt.Errorf("card not found: %s", id)
+		}
+		skill, err := card.GetSkill(ctx)
+		if err != nil {
+			return team, fmt.Errorf("failed to get skill for card %s: %w", id, err)
+		}
+		unified := (skill.ActivationEffect.UnificationActivateConditionBandId != 0 || skill.ActivationEffect.UnificationActivateConditionType != "") && skill.ActivationEffect.UnificationActivateEffectValue != 0
+		eventSongSkill, err := resolveEventSongSkill(*skill, e.SkillLevels[i], region.Idx(), unified)
+		if err != nil {
+			return team, fmt.Errorf("failed to resolve skill for card %s: %w", id, err)
+		}
+		team.Skills[i] = eventSongSkill.SongScoreSkill
+	}
+	return team, nil
 }
 
 // NewSongScorer prepares a timed chart with six skill notes. Use the selected

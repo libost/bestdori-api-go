@@ -249,7 +249,7 @@ func (s *SanitizedUserProfile) rankEventSong(ctx context.Context, eventID, songI
 		}
 		return character.BandID, nil
 	}
-	ranking, err := scoreEventLineups(ctx, lineups, configs, cards, scorer, opts, region, skills, bandFor)
+	ranking, err := scoreEventLineups(ctx, s.api, lineups, configs, cards, scorer, opts, region, skills, bandFor)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (s *SanitizedUserProfile) rankEventSong(ctx context.Context, eventID, songI
 	}, nil
 }
 
-func scoreEventLineups(ctx context.Context, lineups []eventLineup, configs []areaItemConfig, cards map[int]eventCandidate, scorer *SongScorer, opts EventLiveOpts, region int, skills SkillsMap, bandFor func(int) (int, error)) ([]EventSongRank, error) {
+func scoreEventLineups(ctx context.Context, api *Api, lineups []eventLineup, configs []areaItemConfig, cards map[int]eventCandidate, scorer *SongScorer, opts EventLiveOpts, region int, skills SkillsMap, bandFor func(int) (int, error)) ([]EventSongRank, error) {
 	coop := opts.LiveType == LiveCoop
 	var peers [4]eventSongSkill
 	if coop {
@@ -398,6 +398,8 @@ func scoreEventLineups(ctx context.Context, lineups []eventLineup, configs []are
 			if !coop || i == f.center {
 				row.UnmodeledSkillEffects = append(row.UnmodeledSkillEffects, f.own[i].unmodeled...)
 			}
+			row.SkillLevels = append(row.SkillLevels, cards[id].skillLevel)
+			row.api = api
 		}
 		if coop {
 			for _, peer := range peers {

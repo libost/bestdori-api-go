@@ -10,15 +10,9 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
-)
-
-var (
-	// ErrNoCookies is returned when the API client does not have any cookies set, which is required for certain API calls.
-	ErrNoCookies = errors.New("no cookies found in the API client; please log in first")
 )
 
 type UserProfile struct {
@@ -68,10 +62,10 @@ type ItemsProfile struct {
 // GetUserProfile fetches the user profile from the Bestdori API.
 //
 // It requires the API client to have cookies set (i.e., the user must be logged in).
-// If the client does not have cookies, it returns an ErrNoCookies error.
+// If the client does not have cookies, it returns an ErrLoginRequired error.
 func (a *Api) GetUserProfile(ctx context.Context) (*UserProfile, error) {
-	if a.client.Jar == nil {
-		return nil, ErrNoCookies
+	if !a.IsLoggedIn() {
+		return nil, ErrLoginRequired
 	}
 	url := "https://bestdori.com/api/user/profiles"
 	resp, err := a.do(ctx, http.MethodGet, url, "", nil)
@@ -154,12 +148,12 @@ func encodeProfileRLE(values []int) []int {
 // UploadUserProfile uploads the provided user profile to the Bestdori API.
 //
 // It requires the API client to have cookies set (i.e., the user must be logged in).
-// If the client does not have cookies, it returns an ErrNoCookies error.
+// If the client does not have cookies, it returns an ErrLoginRequired error.
 //
 // If the upload fails, it returns an error with the status code and response body.
 func (a *Api) UploadUserProfile(ctx context.Context, userProfile *UserProfile) error {
-	if a.client.Jar == nil {
-		return ErrNoCookies
+	if !a.IsLoggedIn() {
+		return ErrLoginRequired
 	}
 	url := "https://bestdori.com/api/user/profiles"
 	body, err := json.Marshal(userProfile)
@@ -364,26 +358,6 @@ func (s *SanitizedUserProfile) Desanitize() (*Profile, error) {
 	return profile, nil
 }
 
-// saveToFile saves the sanitized user profile to a JSON file with the specified filename.
-//
-// This function is primarily intended for testing purposes and may contain sensitive information. Ensure that the file is stored securely and not shared publicly.
-//
-// Therefore, it is possible that this function will be removed in the future without notice. Use it with caution.
-func saveToFile(profile any, filename string) error {
-	file, err := os.Create(filename)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	data, err := json.Marshal(profile)
-	if err != nil {
-		return err
-	}
-	_, err = file.Write(data)
-	return err
-}
-
 type EventPlan struct {
 	EventID   string             `json:"event_id"`
 	Region    Region             `json:"region"`
@@ -396,10 +370,12 @@ type EventPlan struct {
 
 // EventSongRank describes one shortlisted lineup. Team lists the center first.
 type EventSongRank struct {
+	api                   *Api
 	Team                  []string           `json:"team"`
 	AreaItems             []EquippedAreaItem `json:"area_items,omitempty"`
 	BasePower             int                `json:"base_power"`
 	BandPower             float64            `json:"band_power"`
+	SkillLevels           []int              `json:"skill_levels"` // Skill Level for each card, in order.
 	AverageScore          float64            `json:"average_score"`
 	MaxAPScore            int64              `json:"max_ap_score"`
 	UnmodeledSkillEffects []string           `json:"unmodeled_skill_effects,omitempty"`

@@ -16,11 +16,9 @@ import (
 )
 
 var (
-	// ErrNilCtx is returned when a nil context is passed to an API method.
-	ErrNilCtx = errors.New("context is nil")
-	// ErrNoUsernameOrPassword is returned when a username or password is not provided for login.
-	ErrNoUsernameOrPassword = errors.New("username and password must be provided")
-	ErrLoginRequired        = errors.New("login required for this operation")
+	ErrNilCtx               = errors.New("context is nil")                         // ErrNilCtx is returned when a nil context is passed to an API method.
+	ErrNoUsernameOrPassword = errors.New("username and password must be provided") // ErrNoUsernameOrPassword is returned when a username or password is not provided for login.
+	ErrLoginRequired        = errors.New("login required for this operation")      // ErrLoginRequired is returned when an operation requires the user to be logged in, but the API client is not logged in.
 )
 
 const (

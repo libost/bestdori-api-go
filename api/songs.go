@@ -1,13 +1,14 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
 	"io"
 	"maps"
 	"net/http"
-	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -706,21 +707,98 @@ func (s *SongChart) ConvertToTimedChart() *TimedChart {
 			}
 		}
 	}
+	// Sort the timedChart slice based on the time of the notes, with special handling for Slide notes and Fever events.
+	slices.SortFunc(timedChart, func(a, b TimedChartSingle) int {
+		if a.Type == "Slide" && b.Type != "Slide" {
+			return cmp.Compare(a.Connections[0].Time, b.Time)
+		}
+		if a.Type != "Slide" && b.Type == "Slide" {
+			return cmp.Compare(a.Time, b.Connections[0].Time)
+		}
+		if a.Type == "Slide" && b.Type == "Slide" {
+			return cmp.Compare(a.Connections[0].Time, b.Connections[0].Time)
+		}
+		if a.Type == "Fever_Start" {
+			if b.Type == "Slide" {
+				// Fever_Start should come before Slide if they have the same time, so we return -1 in that case.
+				if b.Connections[0].Time == a.Time {
+					return -1
+				}
+				return cmp.Compare(a.Time, b.Connections[0].Time)
+			}
+			// Fever_Start should come before other note types if they have the same time, so we return -1 in that case.
+			if b.Time == a.Time {
+				return -1
+			}
+		}
+		if b.Type == "Fever_Start" {
+			if a.Type == "Slide" {
+				// Fever_Start should come before Slide if they have the same time, so we return 1 in that case.
+				if a.Connections[0].Time == b.Time {
+					return 1
+				}
+				return cmp.Compare(a.Connections[0].Time, b.Time)
+			}
+			// Fever_Start should come before other note types if they have the same time, so we return 1 in that case.
+			if a.Time == b.Time {
+				return 1
+			}
+		}
+		if a.Type == "Fever_End" {
+			if b.Type == "Slide" {
+				// Fever_End should come after Slide if they have the same time, so we return 1 in that case.
+				if b.Connections[0].Time == a.Time {
+					return 1
+				}
+				return cmp.Compare(a.Time, b.Connections[0].Time)
+			}
+			// Fever_End should come after other note types if they have the same time, so we return 1 in that case.
+			if b.Time == a.Time {
+				return 1
+			}
+		}
+		if b.Type == "Fever_End" {
+			if a.Type == "Slide" {
+				// Fever_End should come after Slide if they have the same time, so we return -1 in that case.
+				if a.Connections[0].Time == b.Time {
+					return -1
+				}
+				return cmp.Compare(a.Connections[0].Time, b.Time)
+			}
+			// Fever_End should come after other note types if they have the same time, so we return -1 in that case.
+			if a.Time == b.Time {
+				return -1
+			}
+		}
+		if a.Skill {
+			if b.Type == "Slide" {
+				// Skill notes should come before Slide notes if they have the same time, so we return -1 in that case.
+				if b.Connections[0].Time == a.Time {
+					return -1
+				}
+				return cmp.Compare(a.Time, b.Connections[0].Time)
+			}
+			// Skill notes should come before other note types if they have the same time, so we return -1 in that case.
+			if b.Time == a.Time {
+				return -1
+			}
+		}
+		if b.Skill {
+			if a.Type == "Slide" {
+				// Skill notes should come before Slide notes if they have the same time, so we return 1 in that case.
+				if a.Connections[0].Time == b.Time {
+					return 1
+				}
+				return cmp.Compare(a.Connections[0].Time, b.Time)
+			}
+			// Skill notes should come before other note types if they have the same time, so we return 1 in that case.
+			if a.Time == b.Time {
+				return 1
+			}
+		}
+		return cmp.Compare(a.Time, b.Time)
+	})
 	return &timedChart
-}
-
-func saveChartToFile(chart TimedChart, filename string) error {
-	file, err := os.Create(filename)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	data, err := json.Marshal(chart)
-	if err != nil {
-		return err
-	}
-	_, err = file.Write(data)
-	return err
 }
 
 // GetSkillCoveredNotes calculates the number of notes covered by a skill activation in a TimedChart. It takes the skill count and skill duration as input parameters and returns the number of covered notes and the number of notes before the skill activation.
