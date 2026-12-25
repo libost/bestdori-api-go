@@ -8,6 +8,7 @@
 - [获取活动数据](fetching_event_data_zh.md)
 - [获取抽卡数据](fetching_gacha_data_zh.md)
 - [高级用法](advanced_usage_zh.md)
+- [实验性功能](experimental_zh.md)
 
 ## 仍然困惑？
 如果在阅读教程后仍然困惑，请随时在我们的 [GitHub Issues 页面](https://github.com/libost/bestdori-api-go/issues) 提出问题。 我们很乐意帮助您解决任何合理的问题或疑虑。

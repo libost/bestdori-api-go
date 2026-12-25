@@ -11,6 +11,7 @@ This directory contains tutorials for using the Bestdori API.
 - [Fetching Event Data](fetching_event_data.md)
 - [Fetching Gacha Data](fetching_gacha_data.md)
 - [Advanced Usage](advanced_usage.md)
+- [Experimental Features](experimental.md)
 
 ## Still Confused?
 If you're still confused after reading the tutorials, feel free to reach out to us on our [GitHub Issues page](https://github.com/libost/bestdori-api-go/issues). We are happy to help you with any reasonable questions or concerns you may have.

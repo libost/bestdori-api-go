@@ -149,13 +149,11 @@ func checkRange(rangeArr [2]float64) error {
 	return nil
 }
 
-// OptimizeSong searches note judgement offsets and skill orders to maximize an
-// all-Perfect score. Timing search uses coordinate ascent and an order shortlist,
-// so the returned score is exact for its selected offsets but is not guaranteed
-// to be the global optimum. TimedChart has no directional-flick or long-note
-// subtype metadata; those ranges are reserved for a richer chart representation.
-// The Encore member is selected by SkillOrderOpts, not team.Encore. Note offsets
-// are optimized independently; hit-order feasibility is not enforced.
+// OptimizeSong computes the best AP score for a song given the team and optimizer options.
+//
+// The result includes the maximum AP score, the skill ordering used, the activation offsets for each skill, and the note offsets for each note in chronological order.
+//
+// Experimental: This function is experimental and may change in future releases. It is recommended to use it with caution and be prepared for potential changes in behavior or API.
 func (e *EventSongRank) OptimizeSong(ctx context.Context, region Region, songId string, difficulty Difficulty, opts *OptimizerOpts) (SongOptimizationResult, error) {
 	if err := opts.checkOpts(); err != nil {
 		return SongOptimizationResult{}, err

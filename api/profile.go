@@ -461,12 +461,9 @@ func (r Room) String() string {
 	return string(r)
 }
 
-// GetEventPlan selects five distinct characters, filtering by the event attribute
-// when specified. With no songID it maximizes basic event bonus, then band power.
-// With a songID it shortlists up to 50 lineups by band power and estimates their
-// scores, then ranks up to 10 finalists by exact average score and AP score.
-// The top-level team and power fields describe the winner; for a scored plan the
-// center is listed first. No event points or event stat bonuses are modeled.
+// GetEventPlan computes the best team for an event, optionally for a specific song.
+//
+// Experimental: This function is experimental and may change in future releases. It is recommended to use it with caution and be prepared for potential changes in behavior or API.
 func (s *SanitizedUserProfile) GetEventPlan(ctx context.Context, eventID string, songID string, opts EventLiveOpts) (*EventPlan, error) {
 	event, err := s.api.GetEvent(ctx, eventID)
 	if err != nil {
