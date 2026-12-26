@@ -73,7 +73,7 @@ type PostListResponse struct {
 type UserTitle struct {
 	Id     int    `json:"id"`
 	Type   string `json:"type"`
-	Server Region `json:"server"`
+	Server int    `json:"server"`
 }
 
 // PostTag represents a tag associated with a post
