@@ -3,7 +3,9 @@ package api
 import (
 	"encoding/json/v2"
 	"os"
+	"strconv"
 	"testing"
+	"time"
 )
 
 func TestGetPostList(t *testing.T) {
@@ -137,7 +139,7 @@ func TestUserInfo(t *testing.T) {
 		t.Fatalf("Failed to write response to file: %v", err)
 	}
 	userInfoPayload := userInfo.ConvertToUserInfoUploadPayload()
-	selfIntro := "Updated self introduction for testing.\nIf you see this, it means the upload was successful from an unofficial library."
+	selfIntro := "Updated self introduction for testing.\nIf you see this, it means the upload was successful from an unofficial library(https://github.com/libost/bestdori-api-go).\nLast Time: " + strconv.FormatInt(time.Now().Unix(), 10)
 	userInfoPayload.SelfIntro = &selfIntro
 	data, err = json.Marshal(userInfoPayload, json.FormatNilSliceAsNull(true))
 	if err != nil {
