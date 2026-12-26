@@ -133,7 +133,7 @@ func TestUserInfo(t *testing.T) {
 		t.Fatalf("Failed to write response to file: %v", err)
 	}
 	userInfoPayload := userInfo.ConvertToUserInfoUploadPayload()
-	selfIntro := "Updated self introduction for testing."
+	selfIntro := "Updated self introduction for testing.\nIf you see this, it means the upload was successful from an unofficial library."
 	userInfoPayload.SelfIntro = &selfIntro
 	data, err = json.Marshal(userInfoPayload, json.FormatNilSliceAsNull(true))
 	if err != nil {

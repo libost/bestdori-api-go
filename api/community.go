@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -632,6 +631,7 @@ func (a *Api) UploadUserInfo(ctx context.Context, in *UserInfoUploadPayload) err
 	if err := a.IsLoggedIn(ctx); err != nil {
 		return err
 	}
+	// Sigh, the Bestdori API is so strict about the JSON format. It requires that nil slices be marshaled as JSON null, not as empty arrays. So we have to use a custom JSON marshaler to handle this.
 	payload, err := json.Marshal(in, json.FormatNilSliceAsNull(true))
 	if err != nil {
 		return err
@@ -656,10 +656,6 @@ func (a *Api) UploadUserInfo(ctx context.Context, in *UserInfoUploadPayload) err
 		return err
 	}
 	if !res.Result {
-		data, _ := json.Marshal(res)
-		if err := os.WriteFile("upload_user_info_response.json", data, 0644); err != nil {
-			return errors.New("failed to upload user info: result is false, code: " + res.Code + ", and failed to write response to file: " + err.Error())
-		}
 		return errors.New("failed to upload user info: result is false, code: " + res.Code)
 	}
 
