@@ -22,7 +22,7 @@ func NewClient(httpClient *http.Client) *API {
 //
 // If the username or password is empty, it returns a api.ErrNoUsernameOrPassword error. If the login request fails, it returns an error with the status code and response body.
 //
-// At the moment, login won't give you any additional access to the API, but it may be useful for future features.
+// Any functions that require the user to be logged in will be marked as such in their documentation. If the client is not logged in, those functions will return an api.ErrLoginRequired error.
 func NewClientWithLogin(ctx context.Context, httpClient *http.Client, username, password string) (*API, error) {
 	return api.NewApiWithLogin(ctx, httpClient, username, password)
 }

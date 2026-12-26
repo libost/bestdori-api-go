@@ -35,6 +35,7 @@ type CharactersMap map[string]Characters
 
 type Character struct {
 	api                  *Api
+	id                   string
 	CharacterType        string   `json:"characterType"`
 	CharacterName        []string `json:"characterName"`
 	FirstName            []string `json:"firstName"`
@@ -217,6 +218,7 @@ func getCharacter(ctx context.Context, api *Api, characterID string) (*Character
 		return nil, err
 	}
 	character.api = api
+	character.id = characterID
 	return &character, nil
 }
 

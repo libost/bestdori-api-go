@@ -12,6 +12,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -35,6 +36,7 @@ const (
 	comicsURL     = "https://bestdori.com/api/comics/all.5.json"
 	songsMetaURL  = "https://bestdori.com/api/songs/meta/all.5.json"
 	loginBonusURL = "https://bestdori.com/api/loginCampaigns/all.5.json"
+	missionsURL   = "https://bestdori.com/api/missions/all.5.json"
 )
 
 // Tiers for China
@@ -143,6 +145,9 @@ func (r Region) Tiers() []int {
 }
 
 // Region represents the region of the game.
+//
+// It can be unmarshaled from a JSON string or number. If the JSON value is a string, it will be converted to the corresponding Region value. If the JSON value is a number, it will be treated as an index into the list of regions.
+// However, it can only be marshaled to a JSON string. If you need to marshal it to a number, you can use the Idx() method to get the index of the region.
 type Region string
 
 const (
@@ -170,11 +175,22 @@ func (r *Region) UnmarshalJSON(data []byte) error {
 	}
 
 	var regionStr string
-	if err := json.Unmarshal(data, &regionStr); err != nil {
+	if err := json.Unmarshal(data, &regionStr); err == nil {
+		*r = regionHelper(indexHelper(regionStr))
+		return nil
+	}
+	var number jsontext.Value
+	if err := json.Unmarshal(data, &number); err != nil {
 		return err
 	}
-
-	*r = regionHelper(indexHelper(regionStr))
+	if number.Kind() != jsontext.KindNumber {
+		return fmt.Errorf("api.Region: expected JSON string or number, got %s", number.Kind())
+	}
+	index, err := strconv.Atoi(number.String())
+	if err != nil {
+		return err
+	}
+	*r = regionHelper(index)
 	return nil
 }
 
@@ -329,7 +345,7 @@ func NewApi(httpClient *http.Client) *Api {
 //
 // If the username or password is empty, it returns a ErrNoUsernameOrPassword error. If the login request fails, it returns an error with the status code and response body.
 //
-// At the moment, login won't give you any additional access to the API, but it may be useful for future features.
+// Any functions that require the user to be logged in will be marked as such in their documentation. If the client is not logged in, those functions will return an api.ErrLoginRequired error.
 func NewApiWithLogin(ctx context.Context, httpClient *http.Client, username, password string) (*Api, error) {
 	api := NewApi(httpClient)
 	if username == "" || password == "" {
@@ -390,13 +406,28 @@ func (a *Api) do(ctx context.Context, method, requestURL, etag string, body []by
 	return a.client.Do(req)
 }
 
-// IsLoggedIn checks if the API client is logged in by verifying the presence of a valid session cookie.
-func (a *Api) IsLoggedIn() bool {
+// IsLoggedIn checks if the API client is logged in.
+//
+// It returns nil if the client is logged in, ErrLoginRequired if the client is not logged in, or another error if there was an issue checking the login status.
+func (a *Api) IsLoggedIn(ctx context.Context) error {
 	if a.client.Jar == nil {
-		return false
+		return ErrLoginRequired
 	}
 	cookies := a.client.Jar.Cookies(&url.URL{Scheme: "https", Host: "bestdori.com"})
-	return len(cookies) != 0
+	if len(cookies) == 0 {
+		return ErrLoginRequired
+	}
+	me, err := a.GetMe(ctx)
+	if err != nil {
+		return err
+	}
+	if !me.Result {
+		if strings.EqualFold("LOGIN_REQUIRED", me.Code) {
+			return ErrLoginRequired
+		}
+		return ErrUnknownLoginErrorCode
+	}
+	return nil
 }
 
 func isValidPNG(ctx context.Context, api *Api, url string) bool {

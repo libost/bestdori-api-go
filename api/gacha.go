@@ -56,6 +56,7 @@ type GachasMap map[string]Gachas
 
 type Gacha struct {
 	api                   *Api
+	id                    string
 	Details               []GachaDetailsMap     `json:"details"`
 	Rates                 []GachaRatesMap       `json:"rates"`
 	PaymentMethods        []GachaPaymentMethods `json:"paymentMethods"`
@@ -271,6 +272,7 @@ func (a *Api) GetGacha(ctx context.Context, gachaID string) (*Gacha, error) {
 		return nil, err
 	}
 	gacha.api = a
+	gacha.id = gachaID
 	return &gacha, nil
 }
 

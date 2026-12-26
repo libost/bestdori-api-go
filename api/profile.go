@@ -64,8 +64,8 @@ type ItemsProfile struct {
 // It requires the API client to have cookies set (i.e., the user must be logged in).
 // If the client does not have cookies, it returns an ErrLoginRequired error.
 func (a *Api) GetUserProfile(ctx context.Context) (*UserProfile, error) {
-	if !a.IsLoggedIn() {
-		return nil, ErrLoginRequired
+	if err := a.IsLoggedIn(ctx); err != nil {
+		return nil, err
 	}
 	url := "https://bestdori.com/api/user/profiles"
 	resp, err := a.do(ctx, http.MethodGet, url, "", nil)
@@ -152,8 +152,8 @@ func encodeProfileRLE(values []int) []int {
 //
 // If the upload fails, it returns an error with the status code and response body.
 func (a *Api) UploadUserProfile(ctx context.Context, userProfile *UserProfile) error {
-	if !a.IsLoggedIn() {
-		return ErrLoginRequired
+	if err := a.IsLoggedIn(ctx); err != nil {
+		return err
 	}
 	url := "https://bestdori.com/api/user/profiles"
 	body, err := json.Marshal(userProfile)
