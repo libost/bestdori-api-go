@@ -52,6 +52,9 @@ func TestGetGachaById(t *testing.T) {
 	if gacha.GetType() != "permanent" {
 		t.Fatalf("Expected gacha type to be 'permanent', got '%s'", gacha.GetType())
 	}
+	if _, err := gacha.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for gacha, got error: %v", err)
+	}
 	gachaDetail, err := gacha.GetGacha(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when getting gacha detail, got error: %v", err)
@@ -124,6 +127,9 @@ func TestGetGachaById(t *testing.T) {
 	}
 	if result, err := gachaDetail.EmulateGachaDraw(gachaDetail.GetPaymentMethods()[0]); err != nil || len(result) != 10 {
 		t.Fatalf("Expected gacha detail emulated gacha draw to be 10, got '%d'", len(result))
+	}
+	if _, err := gachaDetail.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for gacha, got error: %v", err)
 	}
 }
 

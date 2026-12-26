@@ -86,6 +86,9 @@ func TestGetSongById(t *testing.T) {
 	if sos.GetType() != "anime" {
 		t.Fatalf("Expected song type 'anime', got '%s'", sos.GetType())
 	}
+	if _, err := sos.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for song, got error: %v", err)
+	}
 	if chart, err := sos.GetChart(t.Context(), DifficultyExpert); err != nil || chart == nil {
 		t.Fatalf("Expected chart for song, got chart: %v, error: %v", chart, err)
 	}
@@ -239,6 +242,9 @@ func TestGetSongById(t *testing.T) {
 	}
 	if chart, err := sosd.GetChart(t.Context(), DifficultyExpert); err != nil || chart == nil {
 		t.Fatalf("Expected chart for song details, got chart: %v, error: %v", chart, err)
+	}
+	if _, err := sosd.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for song, got error: %v", err)
 	}
 	sia, err := client.GetSong(t.Context(), "245")
 	if err != nil {

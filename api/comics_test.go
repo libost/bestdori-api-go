@@ -54,6 +54,9 @@ func TestGetComicById(t *testing.T) {
 	if len(chars) == 0 {
 		t.Fatal("Expected comic characters to be non-empty")
 	}
+	if _, err := comic.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for comic, got error: %v", err)
+	}
 }
 
 func TestGetComicTitles(t *testing.T) {

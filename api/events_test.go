@@ -80,6 +80,12 @@ func TestGetEventById(t *testing.T) {
 	if card, err := event.GetRewardCards(t.Context()); card == nil || err != nil {
 		t.Fatalf("Expected reward cards to be non-nil and no error, got card: %v, error: %v", card, err)
 	}
+	if _, err := event.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for event, got error: %v", err)
+	}
+	if _, err := event.GetTrackerPostList(t.Context(), RegionCN, nil); err != nil {
+		t.Fatalf("Expected to get tracker post list for event, got error: %v", err)
+	}
 	rate, err := event.GetRates(t.Context(), RegionCN, 50)
 	if err != nil {
 		t.Fatalf("Expected no error when getting event rates, got error: %v", err)
@@ -117,6 +123,12 @@ func TestGetEventById(t *testing.T) {
 	}
 	if card, err := eventDetail.GetRewardCards(t.Context()); card == nil || err != nil {
 		t.Fatalf("Expected reward cards to be non-nil and no error, got card: %v, error: %v", card, err)
+	}
+	if _, err := eventDetail.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for event detail, got error: %v", err)
+	}
+	if _, err := eventDetail.GetTrackerPostList(t.Context(), RegionCN, nil); err != nil {
+		t.Fatalf("Expected to get tracker post list for event detail, got error: %v", err)
 	}
 	rateDetail, err := eventDetail.GetRates(t.Context(), RegionCN, 50)
 	if err != nil {

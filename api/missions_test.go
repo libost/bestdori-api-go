@@ -26,6 +26,9 @@ func TestMissions(t *testing.T) {
 	if missions.GetTitle(RegionJP) == "" {
 		t.Fatal("Expected non-empty title for RegionJP")
 	}
+	if _, err := missions.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for mission, got error: %v", err)
+	}
 	mission, err := client.GetMission(t.Context(), "1")
 	if err != nil {
 		t.Fatalf("Failed to get mission with ID '1': %v", err)
@@ -38,5 +41,8 @@ func TestMissions(t *testing.T) {
 	}
 	if mission.GetTitle(RegionJP) == "" {
 		t.Fatal("Expected non-empty title for RegionJP")
+	}
+	if _, err := mission.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for mission, got error: %v", err)
 	}
 }

@@ -7,20 +7,14 @@ import (
 )
 
 func TestGetPostList(t *testing.T) {
-	if os.Getenv("BESTDORI_API_USER") == "" || os.Getenv("BESTDORI_API_PSK") == "" {
-		t.Skip("Environment variables BESTDORI_API_USER and BESTDORI_API_PSK are not set")
-	}
-	client, err := NewApiWithLogin(t.Context(), nil, os.Getenv("BESTDORI_API_USER"), os.Getenv("BESTDORI_API_PSK"))
-	if err != nil {
-		t.Fatalf("Failed to create API client: %v", err)
-	}
+	client := NewApi(nil)
 	opts := PostListOptions{
 		Following: false,
 		Limit:     10,
 		Offset:    0,
 		Order:     "TIME_DESC",
 	}
-	result, err := client.GetPostList(t.Context(), opts)
+	result, err := client.GetPostList(t.Context(), &opts)
 	if err != nil {
 		t.Fatalf("Failed to fetch post list: %v", err)
 	}

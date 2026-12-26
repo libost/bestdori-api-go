@@ -10,10 +10,11 @@ import (
 )
 
 var (
-	ErrUnknownLoginErrorCode    = errors.New("unknown login error code")     // ErrUnknownLoginErrorCode is returned when the login API returns an unknown error code.
-	ErrPostListLimitNotPositive = errors.New("limit must be greater than 0") // ErrPostListLimitNotPositive is returned when the limit parameter for the post list API is less than or equal to 0.
-	ErrOffsetNegative           = errors.New("offset must be non-negative")  // ErrOffsetNegative is returned when the offset parameter for the post list API is less than 0.
-	ErrInvalidOrder             = errors.New("invalid order")                // ErrInvalidOrder is returned when the order parameter for the post list API is not "TIME_DESC" or "TIME_ASC".
+	ErrUnknownLoginErrorCode     = errors.New("unknown login error code")                         // ErrUnknownLoginErrorCode is returned when the login API returns an unknown error code.
+	ErrPostListLimitNotPositive  = errors.New("limit must be greater than 0")                     // ErrPostListLimitNotPositive is returned when the limit parameter for the post list API is less than or equal to 0.
+	ErrOffsetNegative            = errors.New("offset must be non-negative")                      // ErrOffsetNegative is returned when the offset parameter for the post list API is less than 0.
+	ErrInvalidOrder              = errors.New("invalid order, must be 'TIME_DESC' or 'TIME_ASC'") // ErrInvalidOrder is returned when the order parameter for the post list API is not "TIME_DESC" or "TIME_ASC".
+	ErrLoginRequiredForFollowing = errors.New("login required for fetching following posts")      // ErrLoginRequiredForFollowing is returned when the user tries to fetch posts from users they are following without being logged in.
 )
 
 // MeResponse represents the response for the /me endpoint
@@ -86,8 +87,8 @@ func (a *Api) GetMe(ctx context.Context) (*MeResponse, error) {
 
 // PostListOptions defines the options for fetching a list of posts from the Bestdori API.
 type PostListOptions struct {
-	Following bool   `json:"following"`          // If true, fetch posts from users the logged-in user is following. If false, fetch all posts.
-	Limit     int    `json:"limit"`              // Number of posts to fetch. Default is 20. Must be greater than 0.
+	Following bool   `json:"following"`          // Optional: If true, fetch posts from users the logged-in user is following. If false, fetch all posts. To set this option to true, the user must be logged in, otherwise an ErrLoginRequiredForFollowing error will be returned.
+	Limit     int    `json:"limit"`              // Optional: Number of posts to fetch. Default is 20. Must be greater than 0.
 	Offset    int    `json:"offset"`             // Optional: Number of posts to skip. Default is 0. Forward if Order is "TIME_DESC", backward if Order is "TIME_ASC". Must be non-negative.
 	Order     string `json:"order"`              // Optional: "TIME_DESC" or "TIME_ASC". Default is "TIME_DESC".
 	Username  string `json:"username,omitempty"` // Optional: If provided, fetch posts for this specific username
@@ -98,15 +99,35 @@ type PostListOptions struct {
 // If the client does not have cookies, it returns an ErrLoginRequired error.
 // If the Limit is less than or equal to 0, it returns an ErrPostListLimitNotPositive error.
 // If the Offset is less than 0, it returns an ErrOffsetNegative error.
-func (a *Api) GetPostList(ctx context.Context, options PostListOptions) (*PostListResponse, error) {
-	if options.Order == "" {
-		options.Order = "TIME_DESC"
-	}
-	if options.Limit <= 0 {
-		return nil, ErrPostListLimitNotPositive
-	}
-	if options.Offset < 0 {
-		return nil, ErrOffsetNegative
+// If the Order is not "TIME_DESC" or "TIME_ASC", while not being empty, it returns an ErrInvalidOrder error.
+// If the Following option is true and the client is not logged in, it returns an ErrLoginRequiredForFollowing error.
+func (a *Api) GetPostList(ctx context.Context, options *PostListOptions) (*PostListResponse, error) {
+	if options == nil {
+		options = &PostListOptions{
+			Following: false,
+			Limit:     20,
+			Offset:    0,
+			Order:     "TIME_DESC",
+		}
+	} else {
+		if options.Order != "TIME_DESC" && options.Order != "TIME_ASC" {
+			if options.Order == "" {
+				options.Order = "TIME_DESC"
+			} else {
+				return nil, ErrInvalidOrder
+			}
+		}
+		if options.Limit <= 0 {
+			return nil, ErrPostListLimitNotPositive
+		}
+		if options.Offset < 0 {
+			return nil, ErrOffsetNegative
+		}
+		if options.Following {
+			if err := a.IsLoggedIn(ctx); err != nil {
+				return nil, ErrLoginRequiredForFollowing
+			}
+		}
 	}
 	data, err := json.Marshal(options)
 	if err != nil {
@@ -123,7 +144,7 @@ func (a *Api) GetPostList(ctx context.Context, options PostListOptions) (*PostLi
 		return nil, err
 	}
 	if !result.Result {
-		return nil, errors.New("failed to fetch post list")
+		return nil, errors.New("failed to fetch post list, result field is false, possibly due to invalid options or server error")
 	}
 	return result, nil
 }
@@ -204,7 +225,7 @@ func (a *Api) GetCustomEmoji(ctx context.Context, emoji string) ([]byte, error) 
 
 // EntityPostListOptions defines the options for fetching a list of posts for a specific entity (e.g., character) from the Bestdori API.
 type EntityPostListOptions struct {
-	Limit  int    // Number of posts to fetch. Default is 10. Must be greater than 0.
+	Limit  int    // Optional: Number of posts to fetch. Default is 10. Must be greater than 0.
 	Offset int    // Optional: Number of posts to skip. Default is 0. Forward if Order is "desc", backward if Order is "asc". Must be non-negative.
 	Order  string // Optional: "TIME_DESC" or "TIME_ASC". Default is "TIME_ASC".
 }

@@ -37,6 +37,9 @@ func TestGetCharacterById(t *testing.T) {
 	if sayo.GetCharacterType() != "unique" {
 		t.Fatalf("Expected character type 'unique', got '%s'", sayo.GetCharacterType())
 	}
+	if _, err := sayo.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for character, got error: %v", err)
+	}
 	bandlogo, err := sayo.GetBandLogoFile(t.Context())
 	if err != nil {
 		t.Fatalf("Failed to get character band logo file: %v", err)
@@ -86,6 +89,9 @@ func TestGetCharacterById(t *testing.T) {
 	}
 	if !sayod.IsAvailable(RegionCN) {
 		t.Fatal("Expected character to be available in CN region")
+	}
+	if _, err := sayod.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for character, got error: %v", err)
 	}
 }
 

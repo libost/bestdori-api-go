@@ -26,6 +26,9 @@ func TestGetCardById(t *testing.T) {
 	if hina947 == nil {
 		t.Fatal("Expected card, got nil")
 	}
+	if _, err := hina947.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for card, got error: %v", err)
+	}
 	if hina947.id != "947" {
 		t.Fatalf("Expected card ID '947', got '%s'", hina947.id)
 	}
@@ -287,6 +290,9 @@ func TestGetCardById(t *testing.T) {
 	}
 	if cardtest.GetThumbnailFrameURL() != "https://bestdori.com/res/image/card-4.png" {
 		t.Fatalf("Expected card thumbnail frame URL 'https://bestdori.com/res/image/card-4.png', got '%s'", cardtest.GetThumbnailFrameURL())
+	}
+	if _, err := cardtest.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for card, got error: %v", err)
 	}
 }
 

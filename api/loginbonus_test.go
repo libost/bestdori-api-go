@@ -49,6 +49,9 @@ func TestGetLoginBonusById(t *testing.T) {
 	if lb.GetAssetBundleNames(RegionJP) != "collabo_manosaba_kinen_present_1" {
 		t.Fatalf("Expected login bonus asset bundle names to be 'collabo_manosaba_kinen_present_1', got '%s'", lb.GetAssetBundleNames(RegionJP))
 	}
+	if _, err := lb.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for login bonus, got error: %v", err)
+	}
 	details, err := lb.GetLoginBonus(t.Context())
 	if err != nil {
 		t.Fatalf("Expected no error when getting login bonus details, got error: %v", err)
@@ -94,6 +97,9 @@ func TestGetLoginBonusById(t *testing.T) {
 	}
 	if details.GetDetails(RegionJP)[0].GetSeq() != 1 {
 		t.Fatalf("Expected login bonus detail sequence to be 1, got %d", details.GetDetails(RegionJP)[0].GetSeq())
+	}
+	if _, err := details.GetPostList(t.Context(), nil); err != nil {
+		t.Fatalf("Expected to get post list for login bonus details, got error: %v", err)
 	}
 }
 
