@@ -94,6 +94,49 @@ func (d Difficulty) Idx() int {
 	return indexHelper(d.String())
 }
 
+func (d *Difficulty) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
+	if bytes.Equal(data, []byte("null")) {
+		return nil
+	}
+
+	var diffStr string
+	if err := json.Unmarshal(data, &diffStr); err == nil {
+		*d = Difficulty(diffStr)
+		return nil
+	}
+	var number jsontext.Value
+	if err := json.Unmarshal(data, &number); err != nil {
+		return err
+	}
+	if number.Kind() != jsontext.KindNumber {
+		return fmt.Errorf("api.Difficulty: expected JSON string or number, got %s", number.Kind())
+	}
+	index, err := strconv.Atoi(number.String())
+	if err != nil {
+		return err
+	}
+	switch index {
+	case 0:
+		*d = DifficultyEasy
+	case 1:
+		*d = DifficultyNormal
+	case 2:
+		*d = DifficultyHard
+	case 3:
+		*d = DifficultyExpert
+	case 4:
+		*d = DifficultySpecial
+	default:
+		return fmt.Errorf("api.Difficulty: invalid index %d", index)
+	}
+	return nil
+}
+
+func (d Difficulty) MarshalJSON() ([]byte, error) {
+	return json.Marshal(d.String())
+}
+
 var difficultyColors = [...]string{
 	"#3076F8", // Easy
 	"#188A28", // Normal
