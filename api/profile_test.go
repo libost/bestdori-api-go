@@ -207,12 +207,12 @@ func TestDesanitizeProfile(t *testing.T) {
 
 // Before running this test, make sure to set the environment variables BESTDORI_API_USER and BESTDORI_API_PSK with valid credentials.
 //
-// Due to the time-consuming nature of this test, this test will be skipped unless the environment variable BESTDORI_TEST_EVENTPLAN is set to 1.
+// Due to the time-consuming nature of this test, this test will be skipped unless the environment variable BESTDORI_API_EVENTPLAN is set to 1.
 //
 // A typical run of this test takes about 150 seconds(at the size of 538 cards), depending on the number of cards in the selected profile. The test will be skipped if the account has no profiles with card data.
 func TestEventPlanWithProfile(t *testing.T) {
-	if os.Getenv("BESTDORI_TEST_EVENTPLAN") != "1" {
-		t.Skip("BESTDORI_TEST_EVENTPLAN is not set to 1, skipping test")
+	if os.Getenv("BESTDORI_API_EVENTPLAN") != "1" {
+		t.Skip("BESTDORI_API_EVENTPLAN is not set to 1, skipping test")
 	}
 	if os.Getenv("BESTDORI_API_USER") == "" || os.Getenv("BESTDORI_API_PSK") == "" {
 		t.Skip("Environment variables BESTDORI_API_USER and BESTDORI_API_PSK are not set")

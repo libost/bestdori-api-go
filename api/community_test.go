@@ -113,7 +113,11 @@ func TestConvertToUserInfoUploadPayloadMarshalsEmptyValuesAsNull(t *testing.T) {
 	}
 }
 
+// This test requires a valid Bestdori account and will modify the self introduction of the account. It is skipped by default unless BESTDORI_API_USERINFO_GRIEFING=1 is set in the environment.
 func TestUserInfo(t *testing.T) {
+	if os.Getenv("BESTDORI_API_USERINFO_GRIEFING") != "1" {
+		t.Skip("Skipping user info test because BESTDORI_API_USERINFO_GRIEFING is not set to 1")
+	}
 	if os.Getenv("BESTDORI_API_USER") == "" || os.Getenv("BESTDORI_API_PSK") == "" {
 		t.Skip("Skipping user info test because BESTDORI_API_USER or BESTDORI_API_PSK is not set")
 	}
