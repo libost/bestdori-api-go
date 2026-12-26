@@ -13,6 +13,11 @@ This directory contains tutorials for using the Bestdori API.
 - [Advanced Usage](advanced_usage.md)
 - [Experimental Features](experimental.md)
 
+## Login or not?
+Some API endpoints require the user to be logged in, if you attempt access these APIs without being logged in, you will receive an ErrLoginRequired error.  
+Every API that requires login will be noted in the documentation.  
+You can always check if you are logged in by calling the `IsLoggedIn()` method on the API client.
+
 ## Still Confused?
 If you're still confused after reading the tutorials, feel free to reach out to us on our [GitHub Issues page](https://github.com/libost/bestdori-api-go/issues). We are happy to help you with any reasonable questions or concerns you may have.
 
