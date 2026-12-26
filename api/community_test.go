@@ -58,3 +58,91 @@ func TestGetTags(t *testing.T) {
 		t.Fatalf("Failed to write response to file: %v", err)
 	}
 }
+
+func TestConvertToUserInfoUploadPayloadMarshalsEmptyValuesAsNull(t *testing.T) {
+	userInfo := &UserQueryResult{
+		Nickname: "libost",
+		PosterCard: struct {
+			Id         int     `json:"id"`
+			Offset     float64 `json:"offset"`
+			TrainedArt bool    `json:"trainedArt"`
+		}{
+			Id:         2309,
+			Offset:     0.2,
+			TrainedArt: false,
+		},
+	}
+	payload := userInfo.ConvertToUserInfoUploadPayload()
+	data, err := json.Marshal(payload, json.FormatNilSliceAsNull(true))
+	if err != nil {
+		t.Fatalf("Failed to marshal upload payload: %v", err)
+	}
+
+	var fields map[string]any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatalf("Failed to unmarshal upload payload: %v", err)
+	}
+	for _, name := range []string{
+		"titles",
+		"selfIntro",
+		"socialMedia",
+		"favCharacters",
+		"favCards",
+		"favBands",
+		"favSongs",
+		"favCostumes",
+		"serverIds",
+	} {
+		value, ok := fields[name]
+		if !ok || value != nil {
+			t.Errorf("%s = %v, want null", name, value)
+		}
+	}
+
+	posterCard, ok := fields["posterCard"].(map[string]any)
+	if !ok {
+		t.Fatalf("posterCard = %v, want object", fields["posterCard"])
+	}
+	if trainedArt, ok := posterCard["trainedArt"].(bool); !ok || trainedArt {
+		t.Errorf("posterCard.trainedArt = %v, want false", posterCard["trainedArt"])
+	}
+
+	emptyPayload := (&UserQueryResult{}).ConvertToUserInfoUploadPayload()
+	if emptyPayload.PosterCard != nil {
+		t.Errorf("posterCard = %v, want nil when no card is set", emptyPayload.PosterCard)
+	}
+}
+
+func TestUserInfo(t *testing.T) {
+	if os.Getenv("BESTDORI_API_USER") == "" || os.Getenv("BESTDORI_API_PSK") == "" {
+		t.Skip("Skipping user info test because BESTDORI_API_USER or BESTDORI_API_PSK is not set")
+	}
+	client, err := NewApiWithLogin(t.Context(), nil, os.Getenv("BESTDORI_API_USER"), os.Getenv("BESTDORI_API_PSK"))
+	if err != nil {
+		t.Fatalf("Failed to create API client with login: %v", err)
+	}
+	userInfo, err := client.GetMyInfo(t.Context())
+	if err != nil {
+		t.Fatalf("Failed to fetch user info: %v", err)
+	}
+	data, err := json.Marshal(userInfo)
+	if err != nil {
+		t.Fatalf("Failed to marshal result: %v", err)
+	}
+	if err := os.WriteFile("user_info_response.json", data, 0644); err != nil {
+		t.Fatalf("Failed to write response to file: %v", err)
+	}
+	userInfoPayload := userInfo.ConvertToUserInfoUploadPayload()
+	selfIntro := "Updated self introduction for testing."
+	userInfoPayload.SelfIntro = &selfIntro
+	data, err = json.Marshal(userInfoPayload, json.FormatNilSliceAsNull(true))
+	if err != nil {
+		t.Fatalf("Failed to marshal upload payload: %v", err)
+	}
+	if err := os.WriteFile("user_info_upload_payload.json", data, 0644); err != nil {
+		t.Fatalf("Failed to write upload payload to file: %v", err)
+	}
+	if err := client.UploadUserInfo(t.Context(), userInfoPayload); err != nil {
+		t.Fatalf("Failed to upload user info: %v", err)
+	}
+}

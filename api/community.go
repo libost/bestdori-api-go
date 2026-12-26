@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -458,8 +459,8 @@ type UserQueryResult struct {
 	} `json:"posterCard"`
 	SelfIntro string `json:"selfIntro"` // SelfIntro is the self-introduction of the user.
 	ServerIds []struct {
-		Id     int    `json:"id"`     // Id is the server ID associated with the user.
-		Server Region `json:"server"` // Server is the region of the server associated with the user.
+		Id     int `json:"id"`     // Id is the server ID associated with the user.
+		Server int `json:"server"` // Server is the region of the server associated with the user.
 	} `json:"serverIds"` // ServerIds is a list of server IDs associated with the user.
 	SocialMedia   string `json:"socialMedia"`   // SocialMedia is the social media link of the user.
 	FavCharacters []int  `json:"favCharacters"` // FavCharacters is a list of favorite character IDs of the user.
@@ -602,20 +603,24 @@ func (a *Api) GetTags(ctx context.Context, opts *TagQueryOptions) (*TagQueryResu
 }
 
 type UserInfoUploadPayload struct {
-	Nickname   string      `json:"nickname"`  // Nickname is the nickname to be set for the user. If empty, the nickname will be cleared.
-	Titles     []UserTitle `json:"titles"`    // Titles is the list of titles to be set for the user. If empty, the titles will be cleared.
-	SelfIntro  string      `json:"selfIntro"` // SelfIntro is the self-introduction to be set for the user. If empty, the self-introduction will be cleared.
-	PosterCard struct {
-		Id         int     `json:"id"`         // Id is the Card ID to be set for the user's poster card. If not set, the poster card will be cleared.
-		Offset     float64 `json:"offset"`     // Offset is the vertical offset of the card image to be set for the user's poster card. If not set, the offset will be cleared.
-		TrainedArt bool    `json:"trainedArt"` // TrainedArt indicates whether the card is a trained art card to be set for the user's poster card. If not set, the trained art status will be cleared.
+	Nickname   *string      `json:"nickname"`  // Nickname is the nickname to be set for the user. If empty, the nickname will be cleared.
+	Titles     []*UserTitle `json:"titles"`    // Titles is the list of titles to be set for the user. If empty, the titles will be cleared.
+	SelfIntro  *string      `json:"selfIntro"` // SelfIntro is the self-introduction to be set for the user. If empty, the self-introduction will be cleared.
+	PosterCard *struct {
+		Id         *int     `json:"id"`         // Id is the Card ID to be set for the user's poster card. If not set, the poster card will be cleared.
+		Offset     *float64 `json:"offset"`     // Offset is the vertical offset of the card image to be set for the user's poster card. If not set, the offset will be cleared.
+		TrainedArt *bool    `json:"trainedArt"` // TrainedArt indicates whether the card is a trained art card to be set for the user's poster card. If not set, the trained art status will be cleared.
 	} `json:"posterCard"`
-	SocialMedia   string `json:"socialMedia"`   // SocialMedia is the social media link to be set for the user. If empty, the social media link will be cleared.
-	FavCharacters []int  `json:"favCharacters"` // FavCharacters is the list of favorite character IDs to be set for the user. If empty, the favorite characters will be cleared. This field has a limitation of 5 characters. If more than 5 characters are provided, only the first 5 will be considered.
-	FavCards      []int  `json:"favCards"`      // FavCards is the list of favorite card IDs to be set for the user. If empty, the favorite cards will be cleared. This field has a limitation of 5 cards. If more than 5 cards are provided, only the first 5 will be considered.
-	FavBands      []int  `json:"favBands"`      // FavBands is the list of favorite band IDs to be set for the user. If empty, the favorite bands will be cleared. This field has a limitation of 5 bands. If more than 5 bands are provided, only the first 5 will be considered.
-	FavSongs      []int  `json:"favSongs"`      // FavSongs is the list of favorite song IDs to be set for the user. If empty, the favorite songs will be cleared. This field has a limitation of 5 songs. If more than 5 songs are provided, only the first 5 will be considered.
-	FavCostumes   []int  `json:"favCostumes"`   // FavCostumes is the list of favorite costume IDs to be set for the user. If empty, the favorite costumes will be cleared. This field has a limitation of 5 costumes. If more than 5 costumes are provided, only the first 5 will be considered.
+	SocialMedia   *string `json:"socialMedia"`   // SocialMedia is the social media link to be set for the user. If empty, the social media link will be cleared.
+	FavCharacters []*int  `json:"favCharacters"` // FavCharacters is the list of favorite character IDs to be set for the user. If empty, the favorite characters will be cleared. This field has a limitation of 5 characters. If more than 5 characters are provided, only the first 5 will be considered.
+	FavCards      []*int  `json:"favCards"`      // FavCards is the list of favorite card IDs to be set for the user. If empty, the favorite cards will be cleared. This field has a limitation of 5 cards. If more than 5 cards are provided, only the first 5 will be considered.
+	FavBands      []*int  `json:"favBands"`      // FavBands is the list of favorite band IDs to be set for the user. If empty, the favorite bands will be cleared. This field has a limitation of 5 bands. If more than 5 bands are provided, only the first 5 will be considered.
+	FavSongs      []*int  `json:"favSongs"`      // FavSongs is the list of favorite song IDs to be set for the user. If empty, the favorite songs will be cleared. This field has a limitation of 5 songs. If more than 5 songs are provided, only the first 5 will be considered.
+	FavCostumes   []*int  `json:"favCostumes"`   // FavCostumes is the list of favorite costume IDs to be set for the user. If empty, the favorite costumes will be cleared. This field has a limitation of 5 costumes. If more than 5 costumes are provided, only the first 5 will be considered.
+	ServerIds     []*struct {
+		Id     *int `json:"id"`     // Id is the ID of the server to be set for the user. If not set, the server will be cleared.
+		Server *int `json:"server"` // Server is the region of the server to be set for the user. If not set, the server will be cleared.
+	} `json:"serverIds"` // ServerIds is the list of server IDs to be set for the user. If empty, the server IDs will be cleared. This field has a limitation of 5 servers. If more than 5 servers are provided, only the first 5 will be considered.
 }
 
 // UploadUserInfo uploads the user's information to the Bestdori API based on the provided payload.
@@ -627,7 +632,7 @@ func (a *Api) UploadUserInfo(ctx context.Context, in *UserInfoUploadPayload) err
 	if err := a.IsLoggedIn(ctx); err != nil {
 		return err
 	}
-	payload, err := json.Marshal(in)
+	payload, err := json.Marshal(in, json.FormatNilSliceAsNull(true))
 	if err != nil {
 		return err
 	}
@@ -641,33 +646,155 @@ func (a *Api) UploadUserInfo(ctx context.Context, in *UserInfoUploadPayload) err
 		body, _ := io.ReadAll(resp.Body)
 		return errors.New("failed to upload user info: " + string(body))
 	}
+
 	type response struct {
-		Result bool `json:"result"`
+		Result bool   `json:"result"`
+		Code   string `json:"code,omitempty"`
 	}
 	var res response
 	if err := json.UnmarshalRead(resp.Body, &res); err != nil {
 		return err
 	}
 	if !res.Result {
-		return errors.New("failed to upload user info: result is false")
+		data, _ := json.Marshal(res)
+		if err := os.WriteFile("upload_user_info_response.json", data, 0644); err != nil {
+			return errors.New("failed to upload user info: result is false, code: " + res.Code + ", and failed to write response to file: " + err.Error())
+		}
+		return errors.New("failed to upload user info: result is false, code: " + res.Code)
 	}
+
 	return nil
 }
 
 // ConvertToUserInfoUploadPayload converts a UserQueryResult to a UserInfoUploadPayload.
 //
 // This method is useful for modifying user information. You can fetch the current user information using GetMyInfo, convert it to a UserInfoUploadPayload using this method, modify the fields you want to change, and then upload the modified information back to the server using UploadUserInfo.
+// Empty optional strings are represented by nil pointers, and nil list fields marshal as JSON null.
 func (u *UserQueryResult) ConvertToUserInfoUploadPayload() *UserInfoUploadPayload {
-	return &UserInfoUploadPayload{
-		Nickname:      u.Nickname,
-		Titles:        u.Titles,
-		SelfIntro:     u.SelfIntro,
-		PosterCard:    u.PosterCard,
-		SocialMedia:   u.SocialMedia,
-		FavCharacters: u.FavCharacters,
-		FavCards:      u.FavCards,
-		FavBands:      u.FavBands,
-		FavSongs:      u.FavSongs,
-		FavCostumes:   u.FavCostumes,
+	payload := &UserInfoUploadPayload{
+		Nickname: func() *string {
+			if u.Nickname == "" {
+				return nil
+			}
+			return &u.Nickname
+		}(),
+		Titles: func() []*UserTitle {
+			result := make([]*UserTitle, len(u.Titles))
+			for i, v := range u.Titles {
+				result[i] = &v
+			}
+			return result
+		}(),
+		SelfIntro: func() *string {
+			if u.SelfIntro == "" {
+				return nil
+			}
+			return &u.SelfIntro
+		}(),
+		PosterCard: func() *struct {
+			Id         *int     `json:"id"`
+			Offset     *float64 `json:"offset"`
+			TrainedArt *bool    `json:"trainedArt"`
+		} {
+			if u.PosterCard.Id == 0 {
+				return nil
+			}
+			id := u.PosterCard.Id
+			offset := u.PosterCard.Offset
+			trainedArt := u.PosterCard.TrainedArt
+			return &struct {
+				Id         *int     `json:"id"`
+				Offset     *float64 `json:"offset"`
+				TrainedArt *bool    `json:"trainedArt"`
+			}{
+				Id:         &id,
+				Offset:     &offset,
+				TrainedArt: &trainedArt,
+			}
+		}(),
+		SocialMedia: func() *string {
+			if u.SocialMedia == "" {
+				return nil
+			}
+			return &u.SocialMedia
+		}(),
+		FavCharacters: func() []*int {
+			result := make([]*int, len(u.FavCharacters))
+			for i, v := range u.FavCharacters {
+				result[i] = &v
+			}
+			return result
+		}(),
+		FavCards: func() []*int {
+			result := make([]*int, len(u.FavCards))
+			for i, v := range u.FavCards {
+				result[i] = &v
+			}
+			return result
+		}(),
+		FavBands: func() []*int {
+			result := make([]*int, len(u.FavBands))
+			for i, v := range u.FavBands {
+				result[i] = &v
+			}
+			return result
+		}(),
+		FavSongs: func() []*int {
+			result := make([]*int, len(u.FavSongs))
+			for i, v := range u.FavSongs {
+				result[i] = &v
+			}
+			return result
+		}(),
+		FavCostumes: func() []*int {
+			result := make([]*int, len(u.FavCostumes))
+			for i, v := range u.FavCostumes {
+				result[i] = &v
+			}
+			return result
+		}(),
+		ServerIds: func() []*struct {
+			Id     *int `json:"id"`
+			Server *int `json:"server"`
+		} {
+			result := make([]*struct {
+				Id     *int `json:"id"`
+				Server *int `json:"server"`
+			}, len(u.ServerIds))
+			for i, v := range u.ServerIds {
+				id := v.Id
+				server := v.Server
+				result[i] = &struct {
+					Id     *int `json:"id"`
+					Server *int `json:"server"`
+				}{
+					Id:     &id,
+					Server: &server,
+				}
+			}
+			return result
+		}(),
 	}
+	if len(payload.Titles) == 0 {
+		payload.Titles = nil
+	}
+	if len(payload.FavCharacters) == 0 {
+		payload.FavCharacters = nil
+	}
+	if len(payload.FavCards) == 0 {
+		payload.FavCards = nil
+	}
+	if len(payload.FavBands) == 0 {
+		payload.FavBands = nil
+	}
+	if len(payload.FavSongs) == 0 {
+		payload.FavSongs = nil
+	}
+	if len(payload.FavCostumes) == 0 {
+		payload.FavCostumes = nil
+	}
+	if len(payload.ServerIds) == 0 {
+		payload.ServerIds = nil
+	}
+	return payload
 }
