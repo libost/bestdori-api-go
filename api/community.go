@@ -622,7 +622,7 @@ type UserInfoUploadPayload struct {
 //
 // This function requires the user to be logged in. If the user is not logged in, it returns an error.
 //
-// Best practices for using this function are to get the current user information first(use GetMyInfo), copy those fields that you don't want to change, and then modify the fields you want to change before uploading the information back to the server. Otherwise the fields that you don't specify in the payload will be cleared on the server side.
+// Best practices for using this function are to get the current user information first(use GetMyInfo), use the ConvertToUserInfoUploadPayload method to convert it to a UserInfoUploadPayload, and then modify the fields you want to change before uploading the information back to the server. Otherwise the fields that you don't specify in the payload will be cleared on the server side.
 func (a *Api) UploadUserInfo(ctx context.Context, in *UserInfoUploadPayload) error {
 	if err := a.IsLoggedIn(ctx); err != nil {
 		return err
@@ -652,4 +652,22 @@ func (a *Api) UploadUserInfo(ctx context.Context, in *UserInfoUploadPayload) err
 		return errors.New("failed to upload user info: result is false")
 	}
 	return nil
+}
+
+// ConvertToUserInfoUploadPayload converts a UserQueryResult to a UserInfoUploadPayload.
+//
+// This method is useful for modifying user information. You can fetch the current user information using GetMyInfo, convert it to a UserInfoUploadPayload using this method, modify the fields you want to change, and then upload the modified information back to the server using UploadUserInfo.
+func (u *UserQueryResult) ConvertToUserInfoUploadPayload() *UserInfoUploadPayload {
+	return &UserInfoUploadPayload{
+		Nickname:      u.Nickname,
+		Titles:        u.Titles,
+		SelfIntro:     u.SelfIntro,
+		PosterCard:    u.PosterCard,
+		SocialMedia:   u.SocialMedia,
+		FavCharacters: u.FavCharacters,
+		FavCards:      u.FavCards,
+		FavBands:      u.FavBands,
+		FavSongs:      u.FavSongs,
+		FavCostumes:   u.FavCostumes,
+	}
 }
