@@ -244,7 +244,6 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 
 	var tarData bytes.Buffer
 	tw := tar.NewWriter(&tarData)
-	defer tw.Close()
 
 	// There is no model.json file available for costumes, so build one from buildData.asset.
 	var modelData model
@@ -406,6 +405,8 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	if err := writeDataToTar(tw, modelJsonData, "model.json"); err != nil {
 		return nil, err
 	}
+	// Close the tar writer to flush the data to the buffer.
+	// The err here has to be checked, because if the tar writer is not closed properly, the tar archive will be corrupted and cannot be extracted.
 	if err := tw.Close(); err != nil {
 		return nil, err
 	}
