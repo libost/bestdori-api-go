@@ -59,6 +59,23 @@ func main() {
 - Easy to use and well-documented.
 - More than an API wrapper, it provides additional features such as [event cutoff prediction](tutorials/fetching_event_data.md#Cutoff-Prediction), [gacha emulation](tutorials/fetching_gacha_data.md#Gacha-Emulation), and more.
 
+## Supported API Endpoints
+- Cards: Full support.
+- Costumes: Full support. Except Live2D Display. Supports packaging Live2D models into tar packages for external application use.
+- Events: Full support, including cutoff prediction.
+- Gacha: Full support, including gacha emulation.
+- Login Bonus: Full support.
+- Community: Partial support. Only supports viewing and fetching posts. Creating and liking posts is experimental and may not work as expected.
+- Skills: Full support.
+- Songs: Full support, including metadata.
+- Missions: Full support.
+- Comics: Full support.
+- Team Builder: Partial support. Currently marked as experimental.
+- Song Optimizer: Partial support. Currently marked as experimental.
+- Dynamics: Full support, including fetching events, gacha, songs and login bonus data.
+- Leaderboard: No support. Work in progress.
+- Games: No support. Work in progress.
+
 ## Tutorials
 
 Have no idea where to start? Check out the [tutorials](tutorials) directory for step-by-step guides on how to use the Bestdori API.

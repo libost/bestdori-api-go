@@ -47,6 +47,7 @@ type Costume struct {
 	Cards           []int       `json:"cards"`
 }
 
+// InitCostumes fetches the list of costumes from the Bestdori API and initializes the CostumesMap.
 func (a *Api) InitCostumes(ctx context.Context) (*CostumesMap, error) {
 	resp, err := a.do(ctx, http.MethodGet, costumesURL, "", nil)
 	if err != nil {
@@ -66,6 +67,9 @@ func (a *Api) InitCostumes(ctx context.Context) (*CostumesMap, error) {
 	return &costumes, nil
 }
 
+// GetCostume retrieves a specific costume by its ID from the CostumesMap.
+//
+// If the costume is not found, it returns an error.
 func (c *CostumesMap) GetCostume(costumeId string) (*Costumes, error) {
 	if costume, ok := (*c)[costumeId]; ok {
 		return &costume, nil
@@ -73,6 +77,11 @@ func (c *CostumesMap) GetCostume(costumeId string) (*Costumes, error) {
 	return nil, ErrCostumeNotFound
 }
 
+// GetCostume retrieves a specific costume by its ID from the Bestdori API.
+//
+// If the costume is not found, it returns an error.
+//
+// This method returns the full costume data, including the related cards and how to get it.
 func (a *Api) GetCostume(ctx context.Context, costumeId string) (*Costume, error) {
 	url := "https://bestdori.com/api/costumes/" + costumeId + ".json"
 	resp, err := a.do(ctx, http.MethodGet, url, "", nil)
@@ -90,34 +99,42 @@ func (a *Api) GetCostume(ctx context.Context, costumeId string) (*Costume, error
 	return &costume, nil
 }
 
+// GetDescription returns the description of the costume for the specified region.
 func (c *Costumes) GetDescription(region Region) string {
 	return c.Description[region.Idx()]
 }
 
+// GetDescription returns the description of the costume for the specified region.
 func (c *Costume) GetDescription(region Region) string {
 	return c.Description[region.Idx()]
 }
 
+// GetPublishTime returns the publish time of the costume for the specified region.
 func (c *Costumes) GetPublisheTime(region Region) time.Time {
 	return c.PublishedAt[region.Idx()].Time
 }
 
+// GetPublishTime returns the publish time of the costume for the specified region.
 func (c *Costume) GetPublishTime(region Region) time.Time {
 	return c.PublishedAt[region.Idx()].Time
 }
 
+// IsAvailable checks if the costume is available for the specified region.
 func (c *Costumes) IsAvailable(region Region) bool {
 	return !c.GetPublisheTime(region).IsZero()
 }
 
+// IsAvailable checks if the costume is available for the specified region.
 func (c *Costume) IsAvailable(region Region) bool {
 	return !c.GetPublishTime(region).IsZero()
 }
 
+// GetHowToGet returns the "how to get" information of the costume for the specified region.
 func (c *Costume) GetHowToGet(region Region) string {
 	return c.HowToGet[region.Idx()]
 }
 
+// GetCards returns the list of card IDs associated with the costume.
 func (c *Costume) GetCards() []int {
 	return c.Cards
 }
@@ -271,6 +288,7 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 		return nil, err
 	}
 	modelData.Model = filepath.Base(mocName)
+	internalName := strings.TrimSuffix(buildData.Base.Model.FileName, ".moc.bytes")
 
 	//
 	// Texture Section
@@ -299,7 +317,7 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 		if err != nil {
 			return nil, fmt.Errorf("failed to decode texture PNG: %v, with url: %s", err, urlTexture)
 		}
-		texturePath := filepath.ToSlash(filepath.Join(assetBundleName+"."+strconv.Itoa(cfg.Width), filepath.Base(filename)))
+		texturePath := filepath.ToSlash(filepath.Join(internalName+"."+strconv.Itoa(cfg.Width), filepath.Base(filename)))
 		if err := writeDataToTar(tw, textureData, texturePath); err != nil {
 			return nil, err
 		}
@@ -455,4 +473,66 @@ func (c *Costume) FetchCostumeData(ctx context.Context, region Region) ([]byte, 
 func (c *Costumes) FetchCostumeData(ctx context.Context, region Region) ([]byte, error) {
 	name := c.GetDescription(region)
 	return fetchCostumeData(ctx, c.api, c.AssetBundleName, name, region)
+}
+
+// GetIconUrl returns the URL of the costume's icon for the specified region.
+//
+// If the icon does not exist, it returns an empty string.
+func (c *Costumes) GetIconUrl(ctx context.Context, region Region) string {
+	id, _ := strconv.Atoi(c.id)
+	url := fmt.Sprintf("https://bestdori.com/assets/%s/thumb/costume/group%s_rip/%s.png", region.String(), fmt.Sprintf("%02d", id/50), c.AssetBundleName)
+	if !isValidPNG(ctx, c.api, url) {
+		return ""
+	}
+	return url
+}
+
+// GetIconUrl returns the URL of the costume's icon for the specified region.
+//
+// If the icon does not exist, it returns an empty string.
+func (c *Costume) GetIconUrl(ctx context.Context, region Region) string {
+	id, _ := strconv.Atoi(c.id)
+	url := fmt.Sprintf("https://bestdori.com/assets/%s/thumb/costume/group%s_rip/%s.png", region.String(), fmt.Sprintf("%02d", id/50), c.AssetBundleName)
+	if !isValidPNG(ctx, c.api, url) {
+		return ""
+	}
+	return url
+}
+
+// GetIconFile returns the icon file for the specified region.
+//
+// If the icon does not exist, it returns an error.
+func (c *Costume) GetIconFile(ctx context.Context, region Region) ([]byte, error) {
+	url := c.GetIconUrl(ctx, region)
+	if url == "" {
+		return nil, errors.New("icon URL is empty, the costume may not have an icon for this region")
+	}
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("failed to fetch icon: " + resp.Status)
+	}
+	return io.ReadAll(resp.Body)
+}
+
+// GetIconFile returns the icon file for the specified region.
+//
+// If the icon does not exist, it returns an error.
+func (c *Costumes) GetIconFile(ctx context.Context, region Region) ([]byte, error) {
+	url := c.GetIconUrl(ctx, region)
+	if url == "" {
+		return nil, errors.New("icon URL is empty, the costume may not have an icon for this region")
+	}
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("failed to fetch icon: " + resp.Status)
+	}
+	return io.ReadAll(resp.Body)
 }

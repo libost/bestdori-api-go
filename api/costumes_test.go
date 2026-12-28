@@ -166,6 +166,9 @@ func TestCostumeBuildData(t *testing.T) {
 		}
 		count++
 	}
+	if count == 0 {
+		t.Skip("No costumes were tested. What a coincidence! Try running the test again.")
+	}
 	t.Logf("Successfully tested build data for %d costumes", count)
 }
 
@@ -203,6 +206,7 @@ func TestCostumeBuildDataRandom(t *testing.T) {
 		t.Logf("Successfully fetched and wrote costume data for costume %s", id)
 		return
 	}
+	t.Skip("No costumes were tested. What a coincidence! Try running the test again.")
 }
 
 func TestCostumeBuildDataTar(t *testing.T) {
@@ -237,4 +241,48 @@ func TestCostumeBuildDataTar(t *testing.T) {
 		t.Fatalf("Failed to write costume data to file for costume %s: %v", "2444", err)
 	}
 	t.Logf("Successfully fetched and wrote costume data for costume %s", "2444")
+}
+
+func TestCostumeIcons(t *testing.T) {
+	client := NewApi(nil)
+	costumes, err := client.InitCostumes(t.Context())
+	if err != nil {
+		t.Fatalf("Failed to initialize costumes: %v", err)
+	}
+	costume, err := costumes.GetCostume("2444")
+	if err != nil {
+		t.Fatalf("Failed to get costume: %v", err)
+	}
+	var regionSelected Region
+	for _, region := range []Region{RegionJP, RegionCN, RegionTW, RegionEN, RegionKR} {
+		if !costume.IsAvailable(region) {
+			continue
+		}
+		regionSelected = region
+		break
+	}
+	iconURL := costume.GetIconUrl(t.Context(), regionSelected)
+	if iconURL == "" {
+		t.Fatalf("Costume icon URL is empty for costume %s", "2444")
+	}
+	t.Logf("Costume icon URL for costume %s: %s", "2444", iconURL)
+	_, err = costume.GetIconFile(t.Context(), regionSelected)
+	if err != nil {
+		t.Fatalf("Failed to fetch costume icon for costume %s: %v", "2444", err)
+	}
+	t.Logf("Successfully fetched costume icon for costume %s", "2444")
+	costumeD, err := client.GetCostume(t.Context(), "2444")
+	if err != nil {
+		t.Fatalf("Failed to get costume: %v", err)
+	}
+	iconURLD := costumeD.GetIconUrl(t.Context(), regionSelected)
+	if iconURLD == "" {
+		t.Fatalf("Costume icon URL is empty for costume %s", "2444")
+	}
+	t.Logf("Costume icon URL for costume %s: %s", "2444", iconURLD)
+	_, err = costumeD.GetIconFile(t.Context(), regionSelected)
+	if err != nil {
+		t.Fatalf("Failed to fetch costume icon for costume %s: %v", "2444", err)
+	}
+	t.Logf("Successfully fetched costume icon for costume %s", "2444")
 }
