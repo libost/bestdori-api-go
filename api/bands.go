@@ -14,6 +14,7 @@ var (
 	ErrBandNotFound      = errors.New("band not found")         // ErrBandNotFound is returned when a band with the specified ID does not exist in the BandsMap.
 	ErrNotValidBandId    = errors.New("not a valid band id")    // ErrNotValidBandId is returned when the provided band ID is not a valid integer string.
 	ErrNoBandLogo        = errors.New("no band logo available") // ErrNoBandLogo is returned when no band logo is available for the specified band.
+	ErrBandIDInvalid     = errors.New("band id is invalid")     // ErrBandIDInvalid is returned when the band ID is invalid (e.g., less than 1).
 	ErrBandNotApplicable = errors.New("band not applicable")    // ErrBandNotApplicable is returned when the band is not applicable for the given context (e.g., a song or character does not belong to any band). It is common for characters with type `common`.
 )
 
@@ -44,8 +45,8 @@ func (s *Song) GetBandName(ctx context.Context, region Region) (string, error) {
 }
 
 func getBandName(ctx context.Context, api *Api, bandID int, region Region) (string, error) {
-	if bandID < 1 || bandID > len(bandFrames) {
-		return "", ErrBandNotApplicable
+	if bandID < 1 {
+		return "", ErrBandIDInvalid
 	}
 	resp, err := api.do(ctx, http.MethodGet, bandsURL, "", nil)
 	if err != nil {
@@ -57,7 +58,7 @@ func getBandName(ctx context.Context, api *Api, bandID int, region Region) (stri
 		return "", fmt.Errorf("failed to unmarshal response: %w", err)
 	}
 	if band, exists := bandsMap[strconv.Itoa(bandID)]; exists {
-		return band.BandName[indexHelper(region.String())], nil
+		return band.BandName[region.Idx()], nil
 	}
 	return "", ErrBandNotFound
 }

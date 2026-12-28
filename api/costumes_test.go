@@ -33,7 +33,7 @@ func TestFetchCostumeDataWritesTarInMemory(t *testing.T) {
 		"/assets/jp/texture_bundle_rip/texture_00.png":       texture.Bytes(),
 		"/assets/jp/physics_bundle_rip/sample.physics.json":  []byte("physics-data"),
 		"/assets/jp/expression_bundle_rip/smile.exp.json":    []byte("expression-data"),
-		"/assets/jp/motion_bundle/model_idle01.mtn":          []byte("motion-data"),
+		"/assets/jp/motion_bundle_rip/model_idle01.mtn":      []byte("motion-data"),
 	}
 	client := NewApi(&http.Client{
 		Transport: costumeRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -75,7 +75,7 @@ func TestFetchCostumeDataWritesTarInMemory(t *testing.T) {
 
 	for name, want := range map[string][]byte{
 		"sample.moc":                 []byte("model-data"),
-		"bundle.1/texture_00.png":    texture.Bytes(),
+		"sample.1/texture_00.png":    texture.Bytes(),
 		"sample.physics.json":        []byte("physics-data"),
 		"expressions/smile.exp.json": []byte("expression-data"),
 		"motions/model_idle01.mtn":   []byte("motion-data"),
@@ -90,7 +90,7 @@ func TestFetchCostumeDataWritesTarInMemory(t *testing.T) {
 			t.Errorf("tar entry %q has unexpected content", name)
 		}
 	}
-	if !strings.Contains(string(files["model.json"]), `"bundle.1/texture_00.png"`) {
+	if !strings.Contains(string(files["model.json"]), `"sample.1/texture_00.png"`) {
 		t.Errorf("model.json does not reference the archived texture path: %s", files["model.json"])
 	}
 	entries, err := os.ReadDir(".")
