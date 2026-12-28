@@ -37,6 +37,7 @@ const (
 	songsMetaURL  = "https://bestdori.com/api/songs/meta/all.5.json"
 	loginBonusURL = "https://bestdori.com/api/loginCampaigns/all.5.json"
 	missionsURL   = "https://bestdori.com/api/missions/all.5.json"
+	costumesURL   = "https://bestdori.com/api/costumes/all.5.json"
 )
 
 // Tiers for China
@@ -353,6 +354,8 @@ func (d Timeduration) MarshalJSON() ([]byte, error) {
 
 type BestdoriAPIError struct {
 	StatusCode int    `json:"-"`
+	Method     string `json:"-"`
+	Login      bool   `json:"-"`
 	Message    string `json:"message ,omitempty"`
 	Err        error  `json:"-"`
 }

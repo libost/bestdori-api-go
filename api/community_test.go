@@ -152,3 +152,30 @@ func TestUserInfo(t *testing.T) {
 		t.Fatalf("Failed to upload user info: %v", err)
 	}
 }
+
+func TestEmojiList(t *testing.T) {
+	if hasDuplicates(EmojiList[:]) {
+		t.Fatalf("emojiList contains duplicates")
+	}
+	client := NewApi(nil)
+	for _, emoji := range EmojiList {
+		if client.GetCustomEmojiUrl(t.Context(), emoji) == "" {
+			t.Errorf("GetCustomEmojiUrl(%s) returned empty string", emoji)
+		}
+	}
+}
+
+func TestCommunityPost(t *testing.T) {
+	if os.Getenv("BESTDORI_API_COMMUNITY_POST") != "1" {
+		t.Skip("Skipping community post test because BESTDORI_API_COMMUNITY_POST is not set to 1")
+	}
+	if os.Getenv("BESTDORI_API_USER") == "" || os.Getenv("BESTDORI_API_PSK") == "" {
+		t.Skip("Skipping community post test because BESTDORI_API_USER or BESTDORI_API_PSK is not set")
+	}
+	client, err := NewApiWithLogin(t.Context(), nil, os.Getenv("BESTDORI_API_USER"), os.Getenv("BESTDORI_API_PSK"))
+	if err != nil {
+		t.Fatalf("Failed to create API client with login: %v", err)
+	}
+	_ = client
+	// TODO: not finished yet, need more research
+}

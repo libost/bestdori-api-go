@@ -12,3 +12,6 @@ example_output
 
 # Ignore reference markdown files (these files are used for development and have no real use in the project)
 reference
+
+# Ignore tar files (these files are generated for testing purposes and have no real use in the project)
+*.tar

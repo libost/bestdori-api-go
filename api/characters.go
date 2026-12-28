@@ -222,6 +222,16 @@ func getCharacter(ctx context.Context, api *Api, characterID string) (*Character
 	return &character, nil
 }
 
+// GetCharacter retrieves a Character struct from the API based on the Costumes.
+func (c *Costumes) GetCharacter(ctx context.Context) (*Character, error) {
+	return getCharacter(ctx, c.api, strconv.Itoa(c.CharacterId))
+}
+
+// GetCharacter retrieves a Character struct from the API based on the Costume.
+func (c *Costume) GetCharacter(ctx context.Context) (*Character, error) {
+	return getCharacter(ctx, c.api, strconv.Itoa(c.CharacterId))
+}
+
 // IsAvailable checks if the character is available in the given region.
 //
 // It is recommended to use this method before calling any other methods that require the character to be available in the specified region.

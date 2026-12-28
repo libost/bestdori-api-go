@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -184,6 +185,7 @@ func (a *Api) GetPostList(ctx context.Context, options *PostListOptions) (*PostL
 
 // PostResponse represents the response for the /post endpoint for a specific post.
 type PostResponse struct {
+	api    *Api
 	Result bool `json:"result"`
 	Post   struct {
 		CategoryName string `json:"categoryName"`
@@ -240,19 +242,42 @@ func (a *Api) GetPost(ctx context.Context, postId int, queryType QueryType) (*Po
 	if !result.Result {
 		return nil, errors.New("failed to fetch post, post may not exist or query type is invalid")
 	}
+	result.api = a
 	return result, nil
 }
 
-func (a *Api) GetCustomEmojiUrl(emoji string) string {
-	return getCustomEmojiUrl(emoji)
+// GetCustomEmojiUrl returns the URL for a custom emoji image based on the provided emoji name.
+//
+// The emoji file is in PNG format.
+//
+// If the emoji does not exist, it returns an empty string.
+//
+// Check EmojiList for a list of valid emoji names.
+func (a *Api) GetCustomEmojiUrl(ctx context.Context, emoji string) string {
+	return getCustomEmojiUrl(ctx, a, emoji)
 }
 
-func getCustomEmojiUrl(emoji string) string {
-	return "https://bestdori.com/res/emoji/" + emoji + ".png"
+func getCustomEmojiUrl(ctx context.Context, api *Api, emoji string) string {
+	if !slices.Contains(EmojiList, emoji) {
+		return ""
+	}
+	url := "https://bestdori.com/res/emoji/" + emoji + ".png"
+	if !isValidPNG(ctx, api, url) {
+		return ""
+	}
+	return url
 }
 
+// GetCustomEmoji fetches the custom emoji image from the Bestdori API based on the provided emoji name.
+//
+// If the emoji does not exist, it returns an error.
+//
+// Check EmojiList for a list of valid emoji names.
 func (a *Api) GetCustomEmoji(ctx context.Context, emoji string) ([]byte, error) {
-	url := a.GetCustomEmojiUrl(emoji)
+	url := a.GetCustomEmojiUrl(ctx, emoji)
+	if url == "" {
+		return nil, errors.New("emoji does not exist")
+	}
 	resp, err := a.do(ctx, http.MethodGet, url, "", nil)
 	if err != nil {
 		return nil, err
@@ -414,7 +439,7 @@ func (g *Gachas) GetPostList(ctx context.Context, opts *EntityPostListOptions) (
 
 // GetContentAsString converts the content of a post into a human-readable string format.
 // It processes different content types such as text, line breaks, links, and emojis, formatting them appropriately for display.
-func (p *PostResponse) GetContentAsString() string {
+func (p *PostResponse) GetContentAsString(ctx context.Context) string {
 	if len(p.Post.Content) == 0 {
 		return ""
 	}
@@ -437,7 +462,7 @@ func (p *PostResponse) GetContentAsString() string {
 			content.WriteString("(")
 			content.WriteString(c.Data)
 			content.WriteString(" [")
-			content.WriteString(getCustomEmojiUrl(c.Data))
+			content.WriteString(getCustomEmojiUrl(ctx, p.api, c.Data))
 			content.WriteString("])")
 		}
 	}
@@ -631,6 +656,9 @@ func (a *Api) UploadUserInfo(ctx context.Context, in *UserInfoUploadPayload) err
 	if err := a.IsLoggedIn(ctx); err != nil {
 		return err
 	}
+	if err := checkUserInfoUploadPayload(ctx, a, in); err != nil {
+		return err
+	}
 	// Sigh, the Bestdori API is so strict about the JSON format. It requires that nil slices be marshaled as JSON null, not as empty arrays. So we have to use a custom JSON marshaler to handle this.
 	payload, err := json.Marshal(in, json.FormatNilSliceAsNull(true))
 	if err != nil {
@@ -793,4 +821,204 @@ func (u *UserQueryResult) ConvertToUserInfoUploadPayload() *UserInfoUploadPayloa
 		payload.ServerIds = nil
 	}
 	return payload
+}
+
+// EmojiList is a list of all the custom emoji names that are available on Bestdori.
+var EmojiList = []string{
+	"KasumiYay", "ArisaJii", "KasumiCry", "Ranguish", "NotLikeKasumi", "Tae", "TomoeDrool", "TaeHuh", "TaeSpook", "KokoroYay", "RimiBoo", "RimiDrool", "HagumiAngry", "HagumiCry",
+	"HagumiXD", "KanonFuee", "KanonHurt", "RimiShook", "KanonLove", "MichelleDab", "MisakiSleeper", "MisakiWoah", "AyaWow", "SaayaMelt", "ChisatoJii", "ChisatoWorry", "SaayaWhat",
+	"ChisatoWTF", "MayaBomb", "MayaShook", "MayaThink", "SaayaXD", "Eve", "ArisaAngery", "EveBushido", "ArisaHuh", "NotLikeEve", "YukinaShrug", "RanBlush", "YukinaYay", "Yukinya",
+	"SayoAngery", "RanPat", "SayoBruh", "SayoPensive", "LisaMelt", "LisaSmug", "LisaSparkle", "Mocappa", "AkoCop", "AkoFuee", "AkoPanic", "MocaSmirk", "RinkoDed", "RinkoSparkle",
+	"MocaThink", "RinkoWhat", "MashiroJii", "HimariLewd", "MashiroGlasses", "HimariLul", "MashiroSweat", "HimariPout", "ToukoNya", "ToukoJii", "TomoeEmbarassed", "TomoeSmug", "ToukoCheer",
+	"NanamiVibin", "NotLikeTsugu", "NanamiJii", "NanamiWink", "TsukushiFidget", "TsukushiShook", "Tsugu", "TsukushiShock", "RuiPerfect", "RuiFuee", "RuiThink", "Tsugurific", "KokoroPeek",
+	"KokoroSlain", "LayerBliss", "LayerShock", "LayerSit", "LockBliss", "LockScared", "LockSleeper", "MaskingGlare", "MaskingJii", "MaskingPensive", "PareoJii", "PareoThink", "PareoXD",
+	"Chu2Peek", "Chu2Ping", "Chu2Pog", "KasumiToyama", "TaeHanazono", "KaoruBrag", "RimiUshigome", "SayaYamabuki", "ArisaIchigaya", "RanMitake", "MocaAoba", "KaoruFiget", "HimariUehara",
+	"TomoeUdagawa", "TsugumiHazawa", "KokoroTsurumaki", "KaoruShrug", "KaoruSeta", "HagumiKitazawa", "KanonMatsubara", "MisakiOkusawa", "AyaMaruyama", "HinaHikawa", "ChisatoShirasagi",
+	"MayaYamato", "EveWakamiya", "YukinaMinato", "SayoHikawa", "LisaImai", "AkoUdagawa", "RinkoShirokane", "MashiroKurata", "ToukoKirigaya", "NanamiHiromachi", "TsukushiFutaba", "RuiYashio",
+	"ReiWakana", "RokkaAsahi", "MasukiSato", "ReonaNyubara", "ChiyuTamade", "PoPiPa", "Afterglow", "HaroHapi", "PasuPare", "Roselia", "Morfonica", "RAS", "Power", "Cool", "Happy",
+	"Pure", "AyaDed", "AyaJii", "HinaAAA", "HinaSmug", "HinaYay",
+}
+
+type PostPostResponse struct {
+	Result bool   `json:"result"`
+	Id     int    `json:"id,omitempty"`   // Id is the ID of the newly created post.
+	Code   string `json:"code,omitempty"` // Code is the error code if the post creation failed.
+}
+
+type PostPostPayload struct {
+	Title   string `json:"title"` // Title is the title of the post.
+	Content []struct {
+		Type   string `json:"type"`             // Type is the type of the content, e.g., "text", "link", "emoji", "br".
+		Data   string `json:"data,omitempty"`   // Data is the data associated with the content. For type "text", it is the text of the content. For type "link", it is the URL of the link. For type "emoji", it is the name of the emoji. For type "br", it is ignored.
+		Target string `json:"target,omitempty"` // Target is the target of the content. For type "link", it is the URL of the link. For other types, it is ignored.
+		Margin string `json:"margin,omitempty"` // Margin is the margin of the content. For type "text", it is the margin of the text. For other types, it is ignored.
+	} `json:"content"` // Content is the content of the post.
+	CategoryId   string    `json:"categoryId"`   // CategoryId is the ID of the category to which the post belongs.
+	CategoryName string    `json:"categoryName"` // CategoryName is the name of the category to which the post belongs.
+	Tags         []PostTag `json:"tags"`         // Tags is the list of tags associated with the post. This field is optional.
+}
+
+// PostPost creates a new post on the Bestdori API based on the provided payload.
+//
+// This function requires the user to be logged in. If the user is not logged in, it returns an error.
+//
+// The payload must include a title, content, category ID, and category name. Tags are optional.
+//
+// Be aware that once a post is created, it can NOT be deleted.
+//
+// Experimental: This function is marked as experimental due to lack of testing.
+func (a *Api) PostPost(ctx context.Context, payload *PostPostPayload) (*PostPostResponse, error) {
+	if err := a.IsLoggedIn(ctx); err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	url := "https://bestdori.com/api/post"
+	resp, err := a.do(ctx, http.MethodPost, url, "", data)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var result *PostPostResponse
+	if err := json.UnmarshalRead(resp.Body, &result); err != nil {
+		return nil, err
+	}
+	if !result.Result {
+		return nil, errors.New("failed to post post, code: " + result.Code)
+	}
+	return result, nil
+}
+
+// LikePost likes or unlikes a post on the Bestdori API based on the provided post ID and like value.
+//
+// This function requires the user to be logged in. If the user is not logged in, it returns an error.
+//
+// The like parameter should be true to like the post and false to unlike the post.
+//
+// Experimental: This function is marked as experimental due to lack of testing.
+func (a *Api) LikePost(ctx context.Context, postId int, like bool) error {
+	type likePostPayload struct {
+		Id    int  `json:"id"`    // Id is the ID of the post to like or unlike.
+		Value bool `json:"value"` // Value is true to like the post, false to unlike the post.
+	}
+	payload := &likePostPayload{
+		Id:    postId,
+		Value: like,
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	url := "https://bestdori.com/api/post/like"
+	resp, err := a.do(ctx, http.MethodPost, url, "", data)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	type likePostResponse struct {
+		Result bool   `json:"result"`
+		Code   string `json:"code,omitempty"` // Code is the error code if the like/unlike operation failed.
+	}
+	var result *likePostResponse
+	if err := json.UnmarshalRead(resp.Body, &result); err != nil {
+		return err
+	}
+	if !result.Result {
+		return errors.New("failed to like/unlike post, code: " + result.Code)
+	}
+	return nil
+}
+
+func checkUserInfoUploadPayload(ctx context.Context, api *Api, payload *UserInfoUploadPayload) error {
+	cardMap, err := api.InitCards(ctx)
+	if err != nil {
+		return err
+	}
+	if payload.PosterCard.Id != nil {
+
+		if _, ok := cardMap.GetCard(strconv.Itoa(*payload.PosterCard.Id)); ok != nil {
+			return errors.New("invalid poster card ID")
+		}
+		if payload.PosterCard.Offset != nil && (*payload.PosterCard.Offset < 0 || *payload.PosterCard.Offset > 1) {
+			return errors.New("poster card offset must be between 0 and 1")
+		}
+		card, _ := cardMap.GetCard(strconv.Itoa(*payload.PosterCard.Id))
+		var region Region
+		for _, regionSelect := range []Region{RegionJP, RegionEN, RegionKR, RegionTW} {
+			if card.IsAvailable(regionSelect) {
+				region = regionSelect
+				break
+			}
+		}
+		if *payload.PosterCard.TrainedArt {
+			if card.GetArtsURL(ctx, region, CardStatusAfterTraining) == "" {
+				return errors.New("poster card trained art is set to true, but the card does not have a trained art version")
+			}
+		}
+		if !*payload.PosterCard.TrainedArt {
+			if card.GetArtsURL(ctx, region, CardStatusNormal) == "" {
+				return errors.New("poster card trained art is set to false, but the card does not have a before training art version")
+			}
+		}
+	}
+	if len(payload.FavCharacters) > 5 {
+		return errors.New("favorite characters list cannot exceed 5 characters")
+	} else if len(payload.FavCharacters) > 0 {
+		for _, charId := range payload.FavCharacters {
+			if *charId < 1 || *charId > 40 {
+				return errors.New("invalid favorite character ID: " + strconv.Itoa(*charId) + ", must be between 1 and 40")
+			}
+		}
+	}
+	if len(payload.FavCards) > 5 {
+		return errors.New("favorite cards list cannot exceed 5 cards")
+	} else if len(payload.FavCards) > 0 {
+		for _, cardId := range payload.FavCards {
+			if _, ok := cardMap.GetCard(strconv.Itoa(*cardId)); ok != nil {
+				return errors.New("invalid favorite card ID: " + strconv.Itoa(*cardId))
+			}
+		}
+	}
+	if len(payload.FavBands) > 5 {
+		return errors.New("favorite bands list cannot exceed 5 bands")
+	} else if len(payload.FavBands) > 0 {
+		for _, bandId := range payload.FavBands {
+			if *bandId < 1 || *bandId > 45 {
+				return errors.New("invalid favorite band ID: " + strconv.Itoa(*bandId) + ", must be between 1 and 45")
+			}
+			if bandFrames[*bandId-1] == "" {
+				return errors.New("invalid favorite band ID: " + strconv.Itoa(*bandId) + ", band does not exist")
+			}
+		}
+	}
+	if len(payload.FavSongs) > 5 {
+		return errors.New("favorite songs list cannot exceed 5 songs")
+	} else if len(payload.FavSongs) > 0 {
+		songMap, err := api.InitSongs(ctx)
+		if err != nil {
+			return err
+		}
+		for _, songId := range payload.FavSongs {
+			if _, ok := songMap.GetSong(strconv.Itoa(*songId)); ok != nil {
+				return errors.New("invalid favorite song ID: " + strconv.Itoa(*songId))
+			}
+		}
+	}
+	if len(payload.FavCostumes) > 5 {
+		return errors.New("favorite costumes list cannot exceed 5 costumes")
+	} else if len(payload.FavCostumes) > 0 {
+		costumeMap, err := api.InitCostumes(ctx)
+		if err != nil {
+			return err
+		}
+		for _, costumeId := range payload.FavCostumes {
+			if _, ok := costumeMap.GetCostume(strconv.Itoa(*costumeId)); ok != nil {
+				return errors.New("invalid favorite costume ID: " + strconv.Itoa(*costumeId))
+			}
+		}
+	}
+
+	return nil
 }
