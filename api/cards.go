@@ -730,3 +730,43 @@ func (c *Cards) GetTrimmedArtsFile(ctx context.Context, region Region, status Ca
 	defer resp.Body.Close()
 	return io.ReadAll(resp.Body)
 }
+
+// SupportedCardStatuses returns a slice of CardStatus values that are supported for the card in the available region.
+//
+// This function is useful due to the fact that not all cards have both normal and after-training versions available in every region. It checks the availability of card arts for each status and returns only those that are supported.
+func (c *Cards) SupportedCardStatuses(ctx context.Context) []CardStatus {
+	var regionSelected Region
+	for _, region := range []Region{RegionJP, RegionCN, RegionEN, RegionKR, RegionTW} {
+		if c.IsAvailable(region) {
+			regionSelected = region
+			break
+		}
+	}
+	result := make([]CardStatus, 0, 2)
+	for _, status := range []CardStatus{CardStatusNormal, CardStatusAfterTraining} {
+		if c.GetArtsURL(ctx, regionSelected, status) != "" {
+			result = append(result, status)
+		}
+	}
+	return result
+}
+
+// SupportedCardStatuses returns a slice of CardStatus values that are supported for the card in the available region.
+//
+// This function is useful due to the fact that not all cards have both normal and after-training versions available in every region. It checks the availability of card arts for each status and returns only those that are supported.
+func (c *Card) SupportedCardStatuses(ctx context.Context) []CardStatus {
+	var regionSelected Region
+	for _, region := range []Region{RegionJP, RegionCN, RegionEN, RegionKR, RegionTW} {
+		if c.IsAvailable(region) {
+			regionSelected = region
+			break
+		}
+	}
+	result := make([]CardStatus, 0, 2)
+	for _, status := range []CardStatus{CardStatusNormal, CardStatusAfterTraining} {
+		if c.GetArtsURL(ctx, regionSelected, status) != "" {
+			result = append(result, status)
+		}
+	}
+	return result
+}

@@ -364,3 +364,32 @@ func TestGetCardSdAndTrimmed(t *testing.T) {
 		t.Fatal("Expected card trimmed arts file to be non-nil")
 	}
 }
+
+func TestCardStatuses(t *testing.T) {
+	client := NewApi(nil)
+	card, err := client.GetCard(t.Context(), "947")
+	if err != nil {
+		t.Fatalf("Failed to get card: %v", err)
+	}
+	cardStatuses := card.SupportedCardStatuses(t.Context())
+	if len(cardStatuses) == 0 {
+		t.Fatal("Expected card statuses to be non-empty")
+	}
+	if !slices.Contains(cardStatuses, CardStatusNormal) || !slices.Contains(cardStatuses, CardStatusAfterTraining) {
+		t.Fatal("Expected card statuses to contain both normal and after training")
+	}
+	cardNoNormal, err := client.GetCard(t.Context(), "2526")
+	if err != nil {
+		t.Fatalf("Failed to get card: %v", err)
+	}
+	cardStatusesNoNormal := cardNoNormal.SupportedCardStatuses(t.Context())
+	if len(cardStatusesNoNormal) == 0 {
+		t.Fatal("Expected card statuses to be non-empty")
+	}
+	if slices.Contains(cardStatusesNoNormal, CardStatusNormal) {
+		t.Fatal("Expected card statuses to not contain normal")
+	}
+	if !slices.Contains(cardStatusesNoNormal, CardStatusAfterTraining) {
+		t.Fatal("Expected card statuses to contain after training")
+	}
+}
