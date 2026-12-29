@@ -31,7 +31,7 @@ func RandomSeed() int64 {
 
 // NewMulberry32 creates a new Mulberry32 random number generator with the provided seed.
 //
-// This function is used for generating random numbers in the "Find Me!" game. The seed should be consistent across the game session to ensure that the same random numbers are generated for all players.
+// This function is used for generating random numbers in the Bestdori Mini Games. The seed should be consistent across the game session to ensure that the same random numbers are generated for all players.
 func NewMulberry32(seed int64) *Mulberry32 {
 	return &Mulberry32{state: uint32(seed)}
 }
@@ -64,7 +64,7 @@ type CardItem struct {
 
 // BuildPool builds an ordered card pool based on the provided API cards and server options.
 //
-// This is used for the "Find Me!" game to generate a pool of cards that players can select from.
+// This is used for the "Find Me!" and "Guess Who?" games to generate a pool of cards that players can select from.
 //
 // CardMap should be generated from api.InitCards(ctx).
 //
