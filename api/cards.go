@@ -734,39 +734,33 @@ func (c *Cards) GetTrimmedArtsFile(ctx context.Context, region Region, status Ca
 // SupportedCardStatuses returns a slice of CardStatus values that are supported for the card in the available region.
 //
 // This function is useful due to the fact that not all cards have both normal and after-training versions available in every region. It checks the availability of card arts for each status and returns only those that are supported.
-func (c *Cards) SupportedCardStatuses(ctx context.Context) []CardStatus {
-	var regionSelected Region
-	for _, region := range []Region{RegionJP, RegionCN, RegionEN, RegionKR, RegionTW} {
-		if c.IsAvailable(region) {
-			regionSelected = region
-			break
-		}
+func (c *Cards) SupportedCardStatuses() []CardStatus {
+	if c.Stat.Training == nil {
+		return []CardStatus{CardStatusNormal}
+	} else if c.Stat.Training.LevelLimit == 0 && c.Stat.Training.Performance == 0 && c.Stat.Training.Technique == 0 && c.Stat.Training.Visual == 0 {
+		return []CardStatus{CardStatusAfterTraining}
 	}
-	result := make([]CardStatus, 0, 2)
-	for _, status := range []CardStatus{CardStatusNormal, CardStatusAfterTraining} {
-		if c.GetArtsURL(ctx, regionSelected, status) != "" {
-			result = append(result, status)
-		}
-	}
-	return result
+	return []CardStatus{CardStatusNormal, CardStatusAfterTraining}
 }
 
 // SupportedCardStatuses returns a slice of CardStatus values that are supported for the card in the available region.
 //
 // This function is useful due to the fact that not all cards have both normal and after-training versions available in every region. It checks the availability of card arts for each status and returns only those that are supported.
-func (c *Card) SupportedCardStatuses(ctx context.Context) []CardStatus {
-	var regionSelected Region
-	for _, region := range []Region{RegionJP, RegionCN, RegionEN, RegionKR, RegionTW} {
-		if c.IsAvailable(region) {
-			regionSelected = region
-			break
-		}
+func (c *Card) SupportedCardStatuses() []CardStatus {
+	if c.Stats.Training == nil {
+		return []CardStatus{CardStatusNormal}
+	} else if c.Stats.Training.LevelLimit == 0 && c.Stats.Training.Performance == 0 && c.Stats.Training.Technique == 0 && c.Stats.Training.Visual == 0 {
+		return []CardStatus{CardStatusAfterTraining}
 	}
-	result := make([]CardStatus, 0, 2)
-	for _, status := range []CardStatus{CardStatusNormal, CardStatusAfterTraining} {
-		if c.GetArtsURL(ctx, regionSelected, status) != "" {
-			result = append(result, status)
-		}
+	return []CardStatus{CardStatusNormal, CardStatusAfterTraining}
+}
+
+// This is a compatibility function for Bestdori Mini Games.
+//
+// It is not designed for general use.
+func (c *Cards) supportedCardStatuses() []CardStatus {
+	if c.Stat.Training == nil {
+		return []CardStatus{CardStatusNormal}
 	}
-	return result
+	return []CardStatus{CardStatusNormal, CardStatusAfterTraining}
 }

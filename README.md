@@ -74,7 +74,7 @@ func main() {
 - Song Optimizer: Partial support. Currently marked as experimental.
 - Dynamics: Full support, including fetching events, gacha, songs and login bonus data.
 - Leaderboard: No support. Work in progress.
-- Games: No support. We will NOT be supporting this endpoint due to potential legal risks.
+- Games: No support. Work in progress.
 
 ## Tutorials
 

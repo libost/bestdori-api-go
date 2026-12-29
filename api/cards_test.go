@@ -371,7 +371,7 @@ func TestCardStatuses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to get card: %v", err)
 	}
-	cardStatuses := card.SupportedCardStatuses(t.Context())
+	cardStatuses := card.SupportedCardStatuses()
 	if len(cardStatuses) == 0 {
 		t.Fatal("Expected card statuses to be non-empty")
 	}
@@ -382,7 +382,7 @@ func TestCardStatuses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to get card: %v", err)
 	}
-	cardStatusesNoNormal := cardNoNormal.SupportedCardStatuses(t.Context())
+	cardStatusesNoNormal := cardNoNormal.SupportedCardStatuses()
 	if len(cardStatusesNoNormal) == 0 {
 		t.Fatal("Expected card statuses to be non-empty")
 	}
