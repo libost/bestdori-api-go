@@ -336,3 +336,31 @@ func TestGetCardStats(t *testing.T) {
 		t.Fatal("Expected card stats to be found")
 	}
 }
+
+func TestGetCardSdAndTrimmed(t *testing.T) {
+	client := NewApi(nil)
+	card, err := client.GetCard(t.Context(), "2526")
+	if err != nil {
+		t.Fatalf("Failed to get card: %v", err)
+	}
+	if card == nil {
+		t.Fatal("Expected card to be non-nil")
+	}
+	if !card.IsAvailable(RegionJP) {
+		t.Fatal("Expected card to be available in RegionJP")
+	}
+	sd, err := card.GetSdCharaFile(t.Context(), RegionJP)
+	if err != nil {
+		t.Fatalf("Failed to get card SD character file: %v", err)
+	}
+	if sd == nil {
+		t.Fatal("Expected card SD character file to be non-nil")
+	}
+	trimmed, err := card.GetTrimmedArtsFile(t.Context(), RegionJP, CardStatusAfterTraining)
+	if err != nil {
+		t.Fatalf("Failed to get card trimmed arts file: %v", err)
+	}
+	if trimmed == nil {
+		t.Fatal("Expected card trimmed arts file to be non-nil")
+	}
+}

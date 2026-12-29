@@ -629,3 +629,104 @@ func (c *Cards) GetAttributeIconFile(ctx context.Context) ([]byte, error) {
 func (c *Cards) GetCard(ctx context.Context) (*Card, error) {
 	return getCard(ctx, c.api, c.id)
 }
+
+// GetSdCharaURL returns the URL of the SD character art for the given card and region.
+//
+// It returns an empty string if the SD character art is not available.
+//
+// The file format of the SD character art is PNG.
+func (c *Card) GetSdCharaURL(ctx context.Context, region Region) string {
+	url := "https://bestdori.com/assets/" + region.String() + "/characters/livesd/" + c.SdResourceName + "_rip/sdchara.png"
+	if !isValidPNG(ctx, c.api, url) {
+		return ""
+	}
+	return url
+}
+
+// GetSdCharaFile retrieves the SD character art image file for the given card and region.
+//
+// The format of the SD character art image is PNG.
+//
+// If the SD character art is not available, an ErrThumbnailNotFound error is returned.
+func (c *Card) GetSdCharaFile(ctx context.Context, region Region) ([]byte, error) {
+	url := c.GetSdCharaURL(ctx, region)
+	if url == "" {
+		return nil, ErrThumbnailNotFound
+	}
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	return io.ReadAll(resp.Body)
+}
+
+// GetTrimmedArtsURL returns the URL of the trimmed card arts for the specified region and status.
+//
+// If the trimmed card art is not available, it will return an empty string.
+//
+// The file format of the trimmed card art is PNG.
+//
+// A trimmed card art is a version of the card art that has been cropped or resized(i.e., removed background) to focus on the character or specific elements of the card, often used for promotional or display purposes.
+func (c *Card) GetTrimmedArtsURL(ctx context.Context, region Region, status CardStatus) string {
+	url := "https://bestdori.com/assets/" + region.String() + "/characters/resourceset/" + c.ResourceSetName + "_rip/trim_" + status.String() + ".png"
+	if !isValidPNG(ctx, c.api, url) {
+		return ""
+	}
+	return url
+}
+
+// GetTrimmedArtsFile retrieves the trimmed card arts as byte slices for the specified region and status.
+//
+// If the trimmed card art is not available, it will return an ErrThumbnailNotFound error.
+//
+// The file format of the trimmed card art is PNG.
+//
+// A trimmed card art is a version of the card art that has been cropped or resized(i.e., removed background) to focus on the character or specific elements of the card, often used for promotional or display purposes.
+func (c *Card) GetTrimmedArtsFile(ctx context.Context, region Region, status CardStatus) ([]byte, error) {
+	url := c.GetTrimmedArtsURL(ctx, region, status)
+	if url == "" {
+		return nil, ErrThumbnailNotFound
+	}
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	return io.ReadAll(resp.Body)
+}
+
+// GetTrimmedArtsURL returns the URL of the trimmed card arts for the specified region and status.
+//
+// If the trimmed card art is not available, it will return an empty string.
+//
+// The file format of the trimmed card art is PNG.
+//
+// A trimmed card art is a version of the card art that has been cropped or resized(i.e., removed background) to focus on the character or specific elements of the card, often used for promotional or display purposes.
+func (c *Cards) GetTrimmedArtsURL(ctx context.Context, region Region, status CardStatus) string {
+	url := "https://bestdori.com/assets/" + region.String() + "/characters/resourceset/" + c.ResourceSetName + "_rip/trim_" + status.String() + ".png"
+	if !isValidPNG(ctx, c.api, url) {
+		return ""
+	}
+	return url
+}
+
+// GetTrimmedArtsFile retrieves the trimmed card arts as byte slices for the specified region and status.
+//
+// If the trimmed card art is not available, it will return an ErrThumbnailNotFound error.
+//
+// The file format of the trimmed card art is PNG.
+//
+// A trimmed card art is a version of the card art that has been cropped or resized(i.e., removed background) to focus on the character or specific elements of the card, often used for promotional or display purposes.
+func (c *Cards) GetTrimmedArtsFile(ctx context.Context, region Region, status CardStatus) ([]byte, error) {
+	url := c.GetTrimmedArtsURL(ctx, region, status)
+	if url == "" {
+		return nil, ErrThumbnailNotFound
+	}
+	resp, err := c.api.do(ctx, http.MethodGet, url, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	return io.ReadAll(resp.Body)
+}
