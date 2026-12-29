@@ -377,7 +377,7 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 		})
 	}
 
-	modelJsonData, err := json.Marshal(modelData)
+	modelJsonData, err := json.Marshal(modelData, json.OmitZeroStructFields(true))
 	if err != nil {
 		return nil, err
 	}
