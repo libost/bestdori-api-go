@@ -3,6 +3,7 @@ package api
 import (
 	"cmp"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strconv"
 	"time"
@@ -13,8 +14,19 @@ import (
 // Guess Who?: A game where players have select the correct card associated to the provided card art.
 // Chart Master: A game where players have to select the correct song associated to the provided chart.
 
+///////////////////////////////////// Common Section /////////////////////////////////////
+
+type MiniGameOptions struct {
+	FixNoImage bool
+}
+
 type Mulberry32 struct {
 	state uint32
+}
+
+// RandomSeed generates a random seed for the Mulberry32 random number generator.
+func RandomSeed() int64 {
+	return rand.Int64()
 }
 
 // NewMulberry32 creates a new Mulberry32 random number generator with the provided seed.
@@ -43,6 +55,7 @@ func shuffle[T any](rng *Mulberry32, s []T) []T {
 
 type CardItem struct {
 	CardID          string       `json:"cardId"`
+	Rarity          int          `json:"rarity"`
 	ResourceSetName string       `json:"resourceSetName"`
 	CharacterID     int          `json:"characterId"`
 	Trained         bool         `json:"trained"`
@@ -90,6 +103,7 @@ func BuildPool(apiCards CardsMap, optionServer []Region) []CardItem {
 			if slices.Contains(supported, cardStatus) {
 				pool = append(pool, CardItem{
 					CardID:          k,
+					Rarity:          card.Rarity,
 					ResourceSetName: card.ResourceSetName,
 					CharacterID:     card.CharacterID,
 					Trained:         cardStatus == CardStatusAfterTraining,
@@ -119,7 +133,22 @@ func (c CardItem) fixNoImage() CardItem {
 	return c
 }
 
-type AnswerCard struct {
+// MiniGameFixNoImage is a fix for Bestdori Mini Games where some cards may not have images available.
+//
+// When enabled, it will switch to the supported art variant if the original selected card does not have an image.
+//
+// In extreme rare cases, this may result in a duplicate card in the round. If you want a more "vanilla" experience, please omit this option.
+//
+// This option is only applicable to the "Find Me!" and "Guess Who?" games, and will be ignored for other games.
+func MiniGameFixNoImage(v bool) MiniGameOptions {
+	return MiniGameOptions{
+		FixNoImage: v,
+	}
+}
+
+////////////////////////////////////// Find Me! Section /////////////////////////////////////
+
+type FindMeAnswerCard struct {
 	Card   CardItem
 	Pick   bool    `json:"pick"`   // True if the card is the correct answer
 	Random float64 `json:"random"` // Random number used for card flipping. Flip the card if Random < 0.5, otherwise don't flip.
@@ -127,7 +156,7 @@ type AnswerCard struct {
 
 type Round struct {
 	AnswerCharacterID int `json:"answerCharacterId"` // The character ID that players need to find in this round
-	Answers           []AnswerCard
+	Answers           []FindMeAnswerCard
 }
 
 // FindMeGenerateRound generates a round of the "Find Me!" game based on the provided pool and options.
@@ -136,9 +165,9 @@ type Round struct {
 //
 // When playing the game, this function should be called with the same Mulberry32 instance to ensure consistent random number generation across the game session for 5 times.
 //
-// Due to some bugs in the original game, we provide an option to fix the "no image" issue, which will switch to the supported art variant if the original selected card does not have an image. This may result in a duplicate card in the round in rare cases. Pass api.FindMeFixNoImage(true) to enable this fix.
-func FindMeGenerateRound(rng *Mulberry32, pool []CardItem, options ...FindMeOptions) Round {
-	fixNoImage := slices.ContainsFunc(options, func(option FindMeOptions) bool {
+// Due to some bugs in the original game, we provide an option to fix the "no image" issue, which will switch to the supported art variant if the original selected card does not have an image. This may result in a duplicate card in the round in rare cases. Pass api.MiniGameFixNoImage(true) to enable this fix.
+func FindMeGenerateRound(rng *Mulberry32, pool []CardItem, options ...MiniGameOptions) Round {
+	fixNoImage := slices.ContainsFunc(options, func(option MiniGameOptions) bool {
 		return option.FixNoImage
 	})
 
@@ -160,14 +189,14 @@ func FindMeGenerateRound(rng *Mulberry32, pool []CardItem, options ...FindMeOpti
 	shuffle(rng, ansCards)
 	shuffle(rng, nonAnsCards)
 
-	answers := make([]AnswerCard, 9)
+	answers := make([]FindMeAnswerCard, 9)
 	for i := range 9 {
 		if i < e {
 			card := ansCards[i]
 			if fixNoImage {
 				card = card.fixNoImage()
 			}
-			answers[i] = AnswerCard{
+			answers[i] = FindMeAnswerCard{
 				Card:   card,
 				Pick:   true,
 				Random: rng.next(),
@@ -177,7 +206,7 @@ func FindMeGenerateRound(rng *Mulberry32, pool []CardItem, options ...FindMeOpti
 			if fixNoImage {
 				card = card.fixNoImage()
 			}
-			answers[i] = AnswerCard{
+			answers[i] = FindMeAnswerCard{
 				Card:   card,
 				Pick:   false,
 				Random: rng.next(),
@@ -185,7 +214,6 @@ func FindMeGenerateRound(rng *Mulberry32, pool []CardItem, options ...FindMeOpti
 		}
 	}
 
-	// 6. 最终打乱 9 张卡（消耗 8 次随机数）
 	shuffle(rng, answers)
 
 	return Round{
@@ -194,17 +222,39 @@ func FindMeGenerateRound(rng *Mulberry32, pool []CardItem, options ...FindMeOpti
 	}
 }
 
-type FindMeOptions struct {
-	FixNoImage bool
+/////////////////////////////////////// Guess Who? Section /////////////////////////////////////
+
+type GuessWhoRound struct {
+	Card   CardItem   `json:"card"`
+	Random [3]float64 `json:"random"` // random numbers used for Zoom X, Zoom Y, and Flip. Flip the card if Random[2] < 0.5, otherwise don't flip.
+	Flip   float64    `json:"flip"`   // random number used for card flipping. Flip the card if Flip < 0.5, otherwise don't flip.
 }
 
-// FindMeFixNoImage is a fix for Bestdori Mini Games where some cards may not have images available.
+// GuessWhoGenerateRound generates a round of the "Guess Who?" game based on the provided pool and options.
 //
-// When enabled, it will switch to the supported art variant if the original selected card does not have an image.
+// This is a 1 to 1 reimplementation of the original JS function, with some minor adjustments for Go's type system and random number generation.
 //
-// In extreme rare cases, this may result in a duplicate card in the round. If you want a more "vanilla" experience, please omit this option.
-func FindMeFixNoImage(v bool) FindMeOptions {
-	return FindMeOptions{
-		FixNoImage: v,
+// Due to some bugs in the original game, we provide an option to fix the "no image" issue, which will switch to the supported art variant if the original selected card does not have an image. This may result in a duplicate card in the round in rare cases. Pass api.MiniGameFixNoImage(true) to enable this fix.
+func GuessWhoGenerateRound(rng *Mulberry32, pool []CardItem, options ...MiniGameOptions) GuessWhoRound {
+	fixNoImage := slices.ContainsFunc(options, func(option MiniGameOptions) bool {
+		return option.FixNoImage
+	})
+
+	idx := int(math.Floor(rng.next() * float64(len(pool))))
+	r := [3]float64{rng.next(), rng.next(), rng.next()}
+	card := pool[idx]
+	if fixNoImage {
+		card = card.fixNoImage()
+	}
+
+	if card.Rarity <= 2 {
+		for i := range r {
+			r[i] = r[i]/2.0 + 0.25
+		}
+	}
+	return GuessWhoRound{
+		Card:   card,
+		Random: r,
+		Flip:   r[2],
 	}
 }

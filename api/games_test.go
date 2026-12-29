@@ -42,11 +42,11 @@ func TestGenerateRoundFixNoImage(t *testing.T) {
 
 	for _, tc := range []struct {
 		name        string
-		option      FindMeOptions
+		option      MiniGameOptions
 		wantTrained bool
 	}{
-		{name: "disabled", option: FindMeFixNoImage(false), wantTrained: false},
-		{name: "enabled", option: FindMeFixNoImage(true), wantTrained: true},
+		{name: "disabled", option: MiniGameFixNoImage(false), wantTrained: false},
+		{name: "enabled", option: MiniGameFixNoImage(true), wantTrained: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			round := FindMeGenerateRound(NewMulberry32(42), pool, tc.option)
@@ -73,7 +73,7 @@ func TestFindMe(t *testing.T) {
 	}
 	answerO := make(answer)
 	for i := range 5 {
-		answers := FindMeGenerateRound(mulberry, pool, FindMeFixNoImage(false))
+		answers := FindMeGenerateRound(mulberry, pool, MiniGameFixNoImage(false))
 		answerO[i] = answers
 	}
 	data, err := json.Marshal(answerO, jsontext.WithIndent("  "))
@@ -81,6 +81,31 @@ func TestFindMe(t *testing.T) {
 		t.Fatalf("Failed to marshal answer: %v", err)
 	}
 	if err := os.WriteFile("answer.json", data, 0644); err != nil {
+		t.Fatalf("Failed to write answer to file: %v", err)
+	}
+}
+
+func TestGuessWho(t *testing.T) {
+	client := NewApi(nil)
+	cards, err := client.InitCards(t.Context())
+	if err != nil {
+		t.Fatalf("Failed to initialize cards: %v", err)
+	}
+	rng := NewMulberry32(211210755)
+	pool := BuildPool(*cards, []Region{RegionJP, RegionEN})
+	if pool == nil {
+		t.Fatalf("Failed to build pool: %v", err)
+	}
+	answerO := make(map[int]GuessWhoRound)
+	for i := range 5 {
+		answers := GuessWhoGenerateRound(rng, pool, MiniGameFixNoImage(false))
+		answerO[i] = answers
+	}
+	data, err := json.Marshal(answerO, jsontext.WithIndent("  "))
+	if err != nil {
+		t.Fatalf("Failed to marshal answer: %v", err)
+	}
+	if err := os.WriteFile("answer_guesswho.json", data, 0644); err != nil {
 		t.Fatalf("Failed to write answer to file: %v", err)
 	}
 }
