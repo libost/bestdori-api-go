@@ -410,6 +410,7 @@ func writeDataToTar(tw *tar.Writer, data []byte, nameInTar string) error {
 		Mode:     0644,
 		Size:     int64(len(data)),
 		Typeflag: tar.TypeReg,
+		ModTime:  time.Now(),
 	}
 	if err := tw.WriteHeader(header); err != nil {
 		return err
