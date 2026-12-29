@@ -272,15 +272,7 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	//
 	mocName := strings.TrimSuffix(buildData.Base.Model.FileName, ".bytes")
 	mocUrl := "https://bestdori.com/assets/" + region.String() + "/" + buildData.Base.Model.BundleName + "_rip/" + mocName
-	respMoc, err := api.do(ctx, http.MethodGet, mocUrl, "", nil)
-	if err != nil {
-		return nil, err
-	}
-	defer respMoc.Body.Close()
-	if respMoc.StatusCode != http.StatusOK {
-		return nil, errors.New("failed to fetch model.moc: " + respMoc.Status)
-	}
-	mocData, err := io.ReadAll(respMoc.Body)
+	mocData, err := fetchCostumeFiles(ctx, api, mocUrl)
 	if err != nil {
 		return nil, err
 	}
@@ -301,15 +293,7 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 			filename += ".png"
 		}
 		urlTexture := "https://bestdori.com/assets/" + region.String() + "/" + texture.BundleName + "_rip/" + filename
-		respTexture, err := api.do(ctx, http.MethodGet, urlTexture, "", nil)
-		if err != nil {
-			return nil, err
-		}
-		defer respTexture.Body.Close()
-		if respTexture.StatusCode != http.StatusOK {
-			return nil, errors.New("failed to fetch texture: " + respTexture.Status)
-		}
-		textureData, err := io.ReadAll(respTexture.Body)
+		textureData, err := fetchCostumeFiles(ctx, api, urlTexture)
 		if err != nil {
 			return nil, err
 		}
@@ -329,15 +313,7 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	//
 	physicsName := strings.TrimSuffix(buildData.Base.Physics.FileName, ".bytes")
 	urlPhysics := "https://bestdori.com/assets/" + region.String() + "/" + buildData.Base.Physics.BundleName + "_rip/" + physicsName
-	respPhysics, err := api.do(ctx, http.MethodGet, urlPhysics, "", nil)
-	if err != nil {
-		return nil, err
-	}
-	defer respPhysics.Body.Close()
-	if respPhysics.StatusCode != http.StatusOK {
-		return nil, errors.New("failed to fetch physics: " + respPhysics.Status)
-	}
-	physicsData, err := io.ReadAll(respPhysics.Body)
+	physicsData, err := fetchCostumeFiles(ctx, api, urlPhysics)
 	if err != nil {
 		return nil, err
 	}
@@ -352,15 +328,8 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	for _, expression := range buildData.Base.Expressions {
 		expressionName := strings.TrimSuffix(expression.FileName, ".bytes")
 		urlExpression := "https://bestdori.com/assets/" + region.String() + "/" + expression.BundleName + "_rip/" + expressionName
-		respExpression, err := api.do(ctx, http.MethodGet, urlExpression, "", nil)
-		if err != nil {
-			return nil, err
-		}
-		defer respExpression.Body.Close()
-		if respExpression.StatusCode != http.StatusOK {
-			return nil, errors.New("failed to fetch expression: " + respExpression.Status)
-		}
-		expressionData, err := io.ReadAll(respExpression.Body)
+		expressionData, err := fetchCostumeFiles(ctx, api, urlExpression)
+
 		if err != nil {
 			return nil, err
 		}
@@ -389,15 +358,7 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	for _, motion := range buildData.Base.Motions {
 		motionFileName := strings.TrimSuffix(motion.FileName, ".bytes")
 		urlMotion := "https://bestdori.com/assets/" + region.String() + "/" + motion.BundleName + "_rip/" + motionFileName
-		respMotion, err := api.do(ctx, http.MethodGet, urlMotion, "", nil)
-		if err != nil {
-			return nil, err
-		}
-		defer respMotion.Body.Close()
-		if respMotion.StatusCode != http.StatusOK {
-			return nil, errors.New("failed to fetch motion: " + respMotion.Status)
-		}
-		motionData, err := io.ReadAll(respMotion.Body)
+		motionData, err := fetchCostumeFiles(ctx, api, urlMotion)
 		if err != nil {
 			return nil, err
 		}
@@ -429,6 +390,18 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 		return nil, err
 	}
 	return tarData.Bytes(), nil
+}
+
+func fetchCostumeFiles(ctx context.Context, api *Api, url string) ([]byte, error) {
+	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("failed to fetch costume files: " + resp.Status)
+	}
+	return io.ReadAll(resp.Body)
 }
 
 func writeDataToTar(tw *tar.Writer, data []byte, nameInTar string) error {
