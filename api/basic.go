@@ -23,21 +23,22 @@ var (
 )
 
 const (
-	areaItemsURL  = "https://bestdori.com/api/areaItems/main.5.json"
-	bandsURL      = "https://bestdori.com/api/bands/all.1.json"
-	cardsURL      = "https://bestdori.com/api/cards/all.5.json"
-	charactersURL = "https://bestdori.com/api/characters/all.5.json"
-	eventsURL     = "https://bestdori.com/api/events/all.5.json"
-	newsURL       = "https://bestdori.com/api/news/dynamic/recent.json"
-	skillsURL     = "https://bestdori.com/api/skills/all.10.json"
-	gachaURL      = "https://bestdori.com/api/gacha/all.5.json"
-	ratesURL      = "https://bestdori.com/api/tracker/rates.json"
-	songsURL      = "https://bestdori.com/api/songs/all.5.json"
-	comicsURL     = "https://bestdori.com/api/comics/all.5.json"
-	songsMetaURL  = "https://bestdori.com/api/songs/meta/all.5.json"
-	loginBonusURL = "https://bestdori.com/api/loginCampaigns/all.5.json"
-	missionsURL   = "https://bestdori.com/api/missions/all.5.json"
-	costumesURL   = "https://bestdori.com/api/costumes/all.5.json"
+	areaItemsURL       = "https://bestdori.com/api/areaItems/main.5.json"
+	bandsURL           = "https://bestdori.com/api/bands/all.1.json"
+	cardsURL           = "https://bestdori.com/api/cards/all.5.json"
+	charactersURL      = "https://bestdori.com/api/characters/all.5.json"
+	eventsURL          = "https://bestdori.com/api/events/all.5.json"
+	newsURL            = "https://bestdori.com/api/news/dynamic/recent.json"
+	skillsURL          = "https://bestdori.com/api/skills/all.10.json"
+	gachaURL           = "https://bestdori.com/api/gacha/all.5.json"
+	ratesURL           = "https://bestdori.com/api/tracker/rates.json"
+	songsURL           = "https://bestdori.com/api/songs/all.5.json"
+	comicsURL          = "https://bestdori.com/api/comics/all.5.json"
+	songsMetaURL       = "https://bestdori.com/api/songs/meta/all.5.json"
+	loginBonusURL      = "https://bestdori.com/api/loginCampaigns/all.5.json"
+	missionsURL        = "https://bestdori.com/api/missions/all.5.json"
+	costumesURL        = "https://bestdori.com/api/costumes/all.5.json"
+	miracleExchangeURL = "https://bestdori.com/api/miracleTicketExchanges/all.5.json"
 )
 
 // Tiers for China

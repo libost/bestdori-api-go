@@ -2,6 +2,7 @@ package api
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -358,16 +359,16 @@ type chartMasterTiming struct {
 // Experimental: This function can not reproduce the original behavior.
 func ChartMasterGenerateRound(rng *Mulberry32, pool []ChartMasterSongItem, fetchChart ChartMasterChartFetcher, options ChartMasterOptions) (ChartMasterRound, error) {
 	if rng == nil {
-		return ChartMasterRound{}, fmt.Errorf("Chart Master random generator is nil")
+		return ChartMasterRound{}, errors.New("chart Master random generator is nil")
 	}
 	if len(pool) == 0 {
-		return ChartMasterRound{}, fmt.Errorf("Chart Master song pool is empty")
+		return ChartMasterRound{}, errors.New("chart Master song pool is empty")
 	}
 	if fetchChart == nil {
-		return ChartMasterRound{}, fmt.Errorf("Chart Master chart fetcher is nil")
+		return ChartMasterRound{}, errors.New("chart Master chart fetcher is nil")
 	}
 	if options.Length < ChartMasterLengthFull || options.Length > ChartMasterLength30Seconds {
-		return ChartMasterRound{}, fmt.Errorf("invalid Chart Master length: %d", options.Length)
+		return ChartMasterRound{}, errors.New("invalid Chart Master length")
 	}
 
 	eligible := make([]ChartMasterSongItem, 0, len(pool))
@@ -383,7 +384,7 @@ func ChartMasterGenerateRound(rng *Mulberry32, pool []ChartMasterSongItem, fetch
 		eligible = append(eligible, item)
 	}
 	if len(eligible) == 0 {
-		return ChartMasterRound{}, fmt.Errorf("Chart Master song pool has no enabled difficulties")
+		return ChartMasterRound{}, errors.New("chart Master song pool has no enabled difficulties")
 	}
 	song := eligible[int(math.Floor(rng.next()*float64(len(eligible))))]
 	chart, err := fetchChart(song.SongId, song.Difficulty)
