@@ -9,7 +9,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -547,22 +546,24 @@ func (s *Song) GetBPM() int {
 type SongChart []SongChartSingle
 
 type SongChartSingle struct {
-	// Type can be "BPM"(gives the BPM), "System"(gives the Data, which is the song's file), "Long"(gives the Connections, which is the long note's connections), "Single"(gives nothing), "Slide"(gives the Connections, which is the slide note's connections)
+	// Type can be "BPM", "System", "Long", "Single", "Directional", or "Slide".
 	Type string `json:"type"`
 	// Bpm is the song's BPM, only present if Type is "BPM"
-	Bpm int `json:"bpm"`
+	Bpm int `json:"bpm,omitempty"`
 	// Data is the song's file or fever sound effect, only present if Type is "System"
-	Data string `json:"data"`
-	// Lane is the lane of the note, only present if Type is "Single"
+	Data string `json:"data,omitempty"`
+	// Lane is the lane of the note, only present if Type is "Single" or "Directional".
 	Lane float64 `json:"lane"`
+	// Direction is the direction of the note, only present if Type is "Directional".
+	Direction string `json:"direction,omitempty"`
 	// Connections is how the long note or slide note is connected, only present if Type is "Long" or "Slide"
-	Connections []SongChartConnection `json:"connections"`
-	// Beat is the beat of the note, only present if Type is "Single"
-	Beat float64 `json:"beat"`
+	Connections []SongChartConnection `json:"connections,omitzero"`
+	// Beat is the beat of the note, only present if Type is "Single" or "Directional".
+	Beat float64 `json:"beat,omitempty"`
 	// Flick is whether the note is a flick note, only present if Type is "Single"
-	Flick bool `json:"flick"`
+	Flick bool `json:"flick,omitempty"`
 	// Skill is whether the note is a skill note, only present if Type is "Single"
-	Skill bool `json:"skill"`
+	Skill bool `json:"skill,omitempty"`
 }
 
 type SongChartConnection struct {
@@ -571,11 +572,11 @@ type SongChartConnection struct {
 	// Beat is the beat of the note
 	Beat float64 `json:"beat"`
 	// Flick is whether the note is a flick note, it is only present if true, and is omitted if false
-	Flick bool `json:"flick"`
+	Flick bool `json:"flick,omitempty"`
 	// Skill is whether the note is a skill note, it is only present if true, and is omitted if false
-	Skill bool `json:"skill"`
+	Skill bool `json:"skill,omitempty"`
 	// Hidden is whether the note is hidden, it is only present if true, and is omitted if false
-	Hidden bool `json:"hidden"`
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // GetChart retrieves the chart data for the song at the specified difficulty level. It returns a SongChart, which is a slice of SongChartSingle, and an error if any occurs during the API request or JSON unmarshalling.
@@ -603,6 +604,81 @@ func getChart(ctx context.Context, api *Api, songId string, difficulty Difficult
 	if err = json.UnmarshalRead(resp.Body, &chart); err != nil {
 		return nil, err
 	}
+	slices.SortStableFunc(chart, func(a, b SongChartSingle) int {
+		if a.Type == "BPM" {
+			if b.Type == "Single" {
+				if a.Beat == b.Beat {
+					return -1
+				}
+				return cmp.Compare(a.Beat, b.Beat)
+			}
+			if b.Type == "Slide" || b.Type == "Long" {
+				if a.Beat == b.Connections[0].Beat {
+					return -1
+				}
+				return cmp.Compare(a.Beat, b.Connections[0].Beat)
+			}
+		}
+		if b.Type == "BPM" {
+			if a.Type == "Single" {
+				if a.Beat == b.Beat {
+					return 1
+				}
+				return cmp.Compare(a.Beat, b.Beat)
+			}
+			if a.Type == "Slide" || a.Type == "Long" {
+				if a.Connections[0].Beat == b.Beat {
+					return 1
+				}
+				return cmp.Compare(a.Connections[0].Beat, b.Beat)
+			}
+		}
+		if a.Type == "System" {
+			if b.Type == "Single" {
+				if a.Beat == b.Beat {
+					return -1
+				}
+				return cmp.Compare(a.Beat, b.Beat)
+			}
+			if b.Type == "Slide" || b.Type == "Long" {
+				if a.Beat == b.Connections[0].Beat {
+					return -1
+				}
+				return cmp.Compare(a.Beat, b.Connections[0].Beat)
+			}
+		}
+		if b.Type == "System" {
+			if a.Type == "Single" {
+				if a.Beat == b.Beat {
+					return 1
+				}
+				return cmp.Compare(a.Beat, b.Beat)
+			}
+			if a.Type == "Slide" || a.Type == "Long" {
+				if a.Connections[0].Beat == b.Beat {
+					return 1
+				}
+				return cmp.Compare(a.Connections[0].Beat, b.Beat)
+			}
+		}
+		if a.Type == "Single" {
+			if b.Type == "Slide" || b.Type == "Long" {
+				return cmp.Compare(a.Beat, b.Connections[0].Beat)
+			}
+			if b.Type == "Single" {
+				return cmp.Compare(a.Beat, b.Beat)
+			}
+		}
+		if b.Type == "Single" {
+			if a.Type == "Slide" || a.Type == "Long" {
+				return cmp.Compare(a.Connections[0].Beat, b.Beat)
+			}
+			if a.Type == "Single" {
+				return cmp.Compare(a.Beat, b.Beat)
+			}
+		}
+		return cmp.Compare(a.Beat, b.Beat)
+	})
 	return chart, nil
 }
 
@@ -653,7 +729,9 @@ func (s *SongChart) ConvertToTimedChart() *TimedChart {
 	if len(tempos) == 0 {
 		return nil
 	}
-	sort.SliceStable(tempos, func(i, j int) bool { return tempos[i].beat < tempos[j].beat })
+	slices.SortStableFunc(tempos, func(a, b tempo) int {
+		return cmp.Compare(a.beat, b.beat)
+	})
 	// Integrate elapsed time across tempo changes before converting individual notes.
 	tempos[0].milliseconds = tempos[0].beat * 60000 / float64(tempos[0].bpm)
 	for i := 1; i < len(tempos); i++ {
@@ -661,7 +739,9 @@ func (s *SongChart) ConvertToTimedChart() *TimedChart {
 		tempos[i].milliseconds = prev.milliseconds + (tempos[i].beat-prev.beat)*60000/float64(prev.bpm)
 	}
 	timeAt := func(beat float64) int64 {
-		i := sort.Search(len(tempos), func(i int) bool { return tempos[i].beat > beat })
+		i, _ := slices.BinarySearchFunc(tempos, tempo{beat: beat}, func(a, b tempo) int {
+			return cmp.Compare(a.beat, b.beat)
+		})
 		t := tempos[max(0, i-1)]
 		return int64(t.milliseconds + (beat-t.beat)*60000/float64(t.bpm))
 	}

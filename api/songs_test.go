@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"math"
 	"os"
@@ -429,5 +430,27 @@ func TestSongChartConversionWithTempoChanges(t *testing.T) {
 	times := []int64{entries[0].Time, entries[2].Time, entries[1].Connections[0].Time, entries[1].Connections[1].Time, entries[3].Time}
 	if want := []int64{1000, 2000, 1500, 3000, 4000}; !slices.Equal(times, want) {
 		t.Fatalf("times = %v, want %v", times, want)
+	}
+}
+
+func TestSongChartSort(t *testing.T) {
+	client := NewApi(nil)
+	sos, err := client.GetSong(t.Context(), "306")
+	if err != nil {
+		t.Fatalf("Failed to get song by ID: %v", err)
+	}
+	chart, err := sos.GetChart(t.Context(), DifficultySpecial)
+	if err != nil {
+		t.Fatalf("Failed to get chart for song: %v", err)
+	}
+	if chart == nil {
+		t.Fatal("Expected chart, got nil")
+	}
+	data, err := json.Marshal(chart, jsontext.WithIndent("  "))
+	if err != nil {
+		t.Fatalf("Failed to marshal chart: %v", err)
+	}
+	if err := os.WriteFile("chart.json", data, 0644); err != nil {
+		t.Fatalf("Failed to write chart to file: %v", err)
 	}
 }

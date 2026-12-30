@@ -42,3 +42,20 @@ func regionHelper(idx int) Region {
 		return RegionUnknown
 	}
 }
+
+func difficultyHelper(idx string) Difficulty {
+	switch idx {
+	case "0":
+		return DifficultyEasy
+	case "1":
+		return DifficultyNormal
+	case "2":
+		return DifficultyHard
+	case "3":
+		return DifficultyExpert
+	case "4":
+		return DifficultySpecial
+	default:
+		return ""
+	}
+}
