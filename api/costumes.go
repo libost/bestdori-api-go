@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image/png"
 	"io"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -27,6 +28,7 @@ var (
 type Costumes struct {
 	api             *Api
 	id              string
+	etag            string
 	CharacterId     int         `json:"characterId"`
 	AssetBundleName string      `json:"assetBundleName"`
 	Description     []string    `json:"description"`
@@ -59,12 +61,55 @@ func (a *Api) InitCostumes(ctx context.Context) (*CostumesMap, error) {
 	if err := json.UnmarshalRead(resp.Body, &costumes); err != nil {
 		return nil, err
 	}
+	etag := resp.Header.Get("ETag")
 	for id, costume := range costumes {
 		costume.api = a
 		costume.id = id
+		costume.etag = etag
 		costumes[id] = costume
 	}
 	return &costumes, nil
+}
+
+func (c *CostumesMap) UpdateCostumes(ctx context.Context) error {
+	var a *Api
+	var etag string
+	for _, costume := range *c {
+		a = costume.api
+		if a == nil {
+			continue
+		}
+		etag = costume.etag
+		if etag == "" {
+			continue
+		}
+		break
+	}
+	if a == nil {
+		return errors.New("api is nil, cannot update costumes")
+	}
+	resp, err := a.do(ctx, http.MethodGet, costumesURL, etag, nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotModified {
+		return nil
+	}
+	var costumes CostumesMap
+	if err := json.UnmarshalRead(resp.Body, &costumes); err != nil {
+		return err
+	}
+	newEtag := resp.Header.Get("ETag")
+	for id, costume := range costumes {
+		costume.api = a
+		costume.id = id
+		costume.etag = newEtag
+		costumes[id] = costume
+	}
+	maps.Copy(*c, costumes)
+	return nil
 }
 
 // GetCostume retrieves a specific costume by its ID from the CostumesMap.
