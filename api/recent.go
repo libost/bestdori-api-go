@@ -59,6 +59,7 @@ func (a *Api) GetRecent(ctx context.Context) (*Recent, error) {
 		return nil, err
 	}
 	recent.api = a
+	recent.etag = resp.Header.Get("ETag")
 	return &recent, nil
 }
 
