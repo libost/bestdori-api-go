@@ -60,7 +60,7 @@ func (m *MiracleTicket) IsAvailable(r Region) bool {
 	if m.Name[r.Idx()] == "" {
 		return false
 	}
-	if !m.ExchangeStartAt[r.Idx()].IsZero() && m.ExchangeStartAt[r.Idx()].After(now) {
+	if !m.ExchangeStartAt[r.Idx()].IsZero() && m.ExchangeStartAt[r.Idx()].Before(now) {
 		return true
 	}
 	return false

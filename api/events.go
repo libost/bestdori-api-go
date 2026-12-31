@@ -101,7 +101,31 @@ type Event struct {
 	Members     []EventMembers     `json:"members"`
 	LimitBreaks []EventLimitBreaks `json:"limitBreaks"`
 	Stories     []EventStory       `json:"stories"`
-	RewardCards []int              `json:"rewardCards"`
+	Musics      [][]struct {
+		EventID           int `json:"eventId"`
+		MusicId           int `json:"musicId"`
+		Seq               int `json:"seq"`
+		MusicAchievements []struct {
+			EventId         int    `json:"eventId"`
+			MusicId         int    `json:"musicId"`
+			AchievementType string `json:"achievementType"`
+			ResourceType    string `json:"resourceType"`
+			ResourceId      int    `json:"resourceId"`
+			Quantity        int    `json:"quantity"`
+		} `json:"musicAchievements"`
+		MusicRankingRewards []struct {
+			ID           int    `json:"id"`
+			EventId      int    `json:"eventId"`
+			MusicId      int    `json:"musicId"`
+			FromRank     int    `json:"fromRank"`
+			ToRank       int    `json:"toRank"`
+			RewardType   string `json:"rewardType"`
+			ResourceId   int    `json:"resourceId"`
+			Quantity     int    `json:"quantity"`
+			RecommendFlg bool   `json:"recommendFlg"`
+		} `json:"musicRankingRewards"`
+	} `json:"musics"`
+	RewardCards []int `json:"rewardCards"`
 }
 
 type EventStory struct {
