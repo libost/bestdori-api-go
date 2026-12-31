@@ -1,7 +1,7 @@
 package api
 
 import (
-	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"encoding/json/v2"
 	"image"
@@ -20,7 +20,7 @@ func (roundTripper costumeRoundTripper) RoundTrip(req *http.Request) (*http.Resp
 	return roundTripper(req)
 }
 
-func TestFetchCostumeDataWritesTarInMemory(t *testing.T) {
+func TestFetchCostumeDataWritesZipInMemory(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	var texture bytes.Buffer
@@ -56,21 +56,22 @@ func TestFetchCostumeDataWritesTarInMemory(t *testing.T) {
 		t.Fatalf("fetchCostumeData() error = %v", err)
 	}
 
-	archive := tar.NewReader(bytes.NewReader(archiveData.(*bytes.Buffer).Bytes()))
+	archive, _ := zip.NewReader(bytes.NewReader(archiveData.(*bytes.Buffer).Bytes()), int64(len(archiveData.(*bytes.Buffer).Bytes())))
 	files := make(map[string][]byte)
-	for {
-		header, err := archive.Next()
-		if err == io.EOF {
-			break
-		}
+	for _, file := range archive.File {
+		entry, err := file.Open()
 		if err != nil {
-			t.Fatalf("reading tar archive: %v", err)
+			t.Fatalf("opening zip entry %q: %v", file.Name, err)
 		}
-		data, err := io.ReadAll(archive)
+		data, err := io.ReadAll(entry)
 		if err != nil {
-			t.Fatalf("reading tar entry %q: %v", header.Name, err)
+			entry.Close()
+			t.Fatalf("reading zip entry %q: %v", file.Name, err)
 		}
-		files[header.Name] = data
+		if err := entry.Close(); err != nil {
+			t.Fatalf("closing zip entry %q: %v", file.Name, err)
+		}
+		files[file.Name] = data
 	}
 
 	for name, want := range map[string][]byte{
@@ -209,7 +210,7 @@ func TestCostumeBuildDataRandom(t *testing.T) {
 	t.Skip("No costumes were tested. What a coincidence! Try running the test again.")
 }
 
-func TestCostumeBuildDataTar(t *testing.T) {
+func TestCostumeBuildDataZip(t *testing.T) {
 	if os.Getenv("BESTDORI_API_COSTUMEBUILDDATA") != "1" {
 		t.Skip("Skipping costume build data test. Set BESTDORI_API_COSTUMEBUILDDATA=1 to run this test.")
 	}
