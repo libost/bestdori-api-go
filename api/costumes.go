@@ -1,7 +1,7 @@
 package api
 
 import (
-	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json/v2"
@@ -285,11 +285,11 @@ models/
 		...
 */
 
-// We will pack those files into a tar file, with no compression.
+// We will pack those files into a zip file, with no compression.
 // A new library will be created to solve the leftover problems.
 
-// fetchCostumeData downloads a costume's assets and builds the tar archive in memory.
-func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name string, region Region) ([]byte, error) {
+// fetchCostumeData downloads a costume's assets and builds the zip archive in memory.
+func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name string, region Region) (io.Writer, error) {
 	var buildData buildData
 	url := "https://bestdori.com/assets/" + region.String() + "/live2d/chara/" + assetBundleName + "_rip/buildData.asset"
 	resp, err := api.do(ctx, http.MethodGet, url, "", nil)
@@ -305,7 +305,8 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	}
 
 	var tarData bytes.Buffer
-	tw := tar.NewWriter(&tarData)
+	// tw := tar.NewWriter(&tarData)
+	zw := zip.NewWriter(&tarData)
 
 	// There is no model.json file available for costumes, so build one from buildData.asset.
 	var modelData model
@@ -321,7 +322,10 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	if err != nil {
 		return nil, err
 	}
-	if err := writeDataToTar(tw, mocData, filepath.Base(mocName)); err != nil {
+	//if err := writeDataToTar(tw, mocData, filepath.Base(mocName)); err != nil {
+	//	return nil, err
+	//}
+	if err := writeDataToZip(zw, mocData, filepath.Base(mocName), zip.Deflate); err != nil {
 		return nil, err
 	}
 	modelData.Model = filepath.Base(mocName)
@@ -347,7 +351,8 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 			return nil, fmt.Errorf("failed to decode texture PNG: %v, with url: %s", err, urlTexture)
 		}
 		texturePath := filepath.ToSlash(filepath.Join(internalName+"."+strconv.Itoa(cfg.Width), filepath.Base(filename)))
-		if err := writeDataToTar(tw, textureData, texturePath); err != nil {
+		//if err := writeDataToTar(tw, textureData, texturePath); err != nil {
+		if err := writeDataToZip(zw, textureData, texturePath, zip.Store); err != nil {
 			return nil, err
 		}
 		modelData.Textures = append(modelData.Textures, texturePath)
@@ -362,7 +367,8 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	if err != nil {
 		return nil, err
 	}
-	if err := writeDataToTar(tw, physicsData, filepath.Base(physicsName)); err != nil {
+	//if err := writeDataToTar(tw, physicsData, filepath.Base(physicsName)); err != nil {
+	if err := writeDataToZip(zw, physicsData, filepath.Base(physicsName), zip.Deflate); err != nil {
 		return nil, err
 	}
 	modelData.Physics = filepath.Base(physicsName)
@@ -379,7 +385,8 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 			return nil, err
 		}
 		expressionPath := "expressions/" + filepath.Base(expressionName)
-		if err := writeDataToTar(tw, expressionData, expressionPath); err != nil {
+		//if err := writeDataToTar(tw, expressionData, expressionPath); err != nil {
+		if err := writeDataToZip(zw, expressionData, expressionPath, zip.Deflate); err != nil {
 			return nil, err
 		}
 		modelData.Expressions = append(modelData.Expressions, struct {
@@ -408,7 +415,8 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 			return nil, err
 		}
 		motionPath := "motions/" + filepath.Base(motionFileName)
-		if err := writeDataToTar(tw, motionData, motionPath); err != nil {
+		//if err := writeDataToTar(tw, motionData, motionPath); err != nil {
+		if err := writeDataToZip(zw, motionData, motionPath, zip.Deflate); err != nil {
 			return nil, err
 		}
 		motionName := strings.TrimSuffix(motion.FileName, ".mtn.bytes")
@@ -426,15 +434,18 @@ func fetchCostumeData(ctx context.Context, api *Api, assetBundleName, name strin
 	if err != nil {
 		return nil, err
 	}
-	if err := writeDataToTar(tw, modelJsonData, "model.json"); err != nil {
+	//if err := writeDataToTar(tw, modelJsonData, "model.json"); err != nil {
+	if err := writeDataToZip(zw, modelJsonData, "model.json", zip.Deflate); err != nil {
 		return nil, err
 	}
-	// Close the tar writer to flush the data to the buffer.
-	// The err here has to be checked, because if the tar writer is not closed properly, the tar archive will be corrupted and cannot be extracted.
-	if err := tw.Close(); err != nil {
+	// Close the zip writer to flush the data to the buffer.
+	// The err here has to be checked, because if the zip writer is not closed properly, the zip archive will be corrupted and cannot be extracted.
+	//if err := tw.Close(); err != nil {
+	if err := zw.Close(); err != nil {
 		return nil, err
 	}
-	return tarData.Bytes(), nil
+
+	return &tarData, nil
 }
 
 func fetchCostumeFiles(ctx context.Context, api *Api, url string) ([]byte, error) {
@@ -449,6 +460,7 @@ func fetchCostumeFiles(ctx context.Context, api *Api, url string) ([]byte, error
 	return io.ReadAll(resp.Body)
 }
 
+/*
 func writeDataToTar(tw *tar.Writer, data []byte, nameInTar string) error {
 	header := &tar.Header{
 		Name:     filepath.ToSlash(nameInTar),
@@ -463,10 +475,25 @@ func writeDataToTar(tw *tar.Writer, data []byte, nameInTar string) error {
 	_, err := tw.Write(data)
 	return err
 }
+*/
 
-// FetchCostumeData downloads a costume's assets and returns them as Cubism 2 model files in a tar archive in memory.
+func writeDataToZip(zipWriter *zip.Writer, data []byte, nameInZip string, compress uint16) error {
+	header := &zip.FileHeader{
+		Name:     filepath.ToSlash(nameInZip),
+		Method:   compress,
+		Modified: time.Now(),
+	}
+	f, err := zipWriter.CreateHeader(header)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	return err
+}
+
+// FetchCostumeData downloads a costume's assets and returns them as Cubism 2 model files in a zip archive in memory.
 //
-// The returned tar archive contains the following files:
+// The returned zip archive contains the following files:
 //
 // - model.json: The model settings file.
 // - ${assetBundleName}.moc: The model data file.
@@ -474,14 +501,14 @@ func writeDataToTar(tw *tar.Writer, data []byte, nameInTar string) error {
 // - expressions/*.exp.json: The expression settings files.
 // - motions/*.mtn: The motion files.
 // - ${assetBundleName}.<width>/texture_*.png: The texture files, where <width> is the width of the texture(almost always 1024).
-func (c *Costume) FetchCostumeData(ctx context.Context, region Region) ([]byte, error) {
+func (c *Costume) FetchCostumeData(ctx context.Context, region Region) (io.Writer, error) {
 	name := c.GetDescription(region)
 	return fetchCostumeData(ctx, c.api, c.AssetBundleName, name, region)
 }
 
-// FetchCostumeData downloads a costume's assets and returns them as Cubism 2 model files in a tar archive in memory.
+// FetchCostumeData downloads a costume's assets and returns them as Cubism 2 model files in a zip archive in memory.
 //
-// The returned tar archive contains the following files:
+// The returned zip archive contains the following files:
 //
 // - model.json: The model settings file.
 // - ${assetBundleName}.moc: The model data file.
@@ -489,7 +516,7 @@ func (c *Costume) FetchCostumeData(ctx context.Context, region Region) ([]byte, 
 // - expressions/*.exp.json: The expression settings files.
 // - motions/*.mtn: The motion files.
 // - ${assetBundleName}.<width>/texture_*.png: The texture files, where <width> is the width of the texture(almost always 1024).
-func (c *Costumes) FetchCostumeData(ctx context.Context, region Region) ([]byte, error) {
+func (c *Costumes) FetchCostumeData(ctx context.Context, region Region) (io.Writer, error) {
 	name := c.GetDescription(region)
 	return fetchCostumeData(ctx, c.api, c.AssetBundleName, name, region)
 }

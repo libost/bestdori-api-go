@@ -56,7 +56,7 @@ func TestFetchCostumeDataWritesTarInMemory(t *testing.T) {
 		t.Fatalf("fetchCostumeData() error = %v", err)
 	}
 
-	archive := tar.NewReader(bytes.NewReader(archiveData))
+	archive := tar.NewReader(bytes.NewReader(archiveData.(*bytes.Buffer).Bytes()))
 	files := make(map[string][]byte)
 	for {
 		header, err := archive.Next()
@@ -200,7 +200,7 @@ func TestCostumeBuildDataRandom(t *testing.T) {
 		if tar == nil {
 			t.Fatalf("Fetched costume data for costume %s is nil", id)
 		}
-		if err := os.WriteFile("costume.tar", tar, 0644); err != nil {
+		if err := os.WriteFile("costume.tar", tar.(*bytes.Buffer).Bytes(), 0644); err != nil {
 			t.Fatalf("Failed to write costume data to file for costume %s: %v", id, err)
 		}
 		t.Logf("Successfully fetched and wrote costume data for costume %s", id)
@@ -218,7 +218,8 @@ func TestCostumeBuildDataTar(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to initialize costumes: %v", err)
 	}
-	costume, err := costumes.GetCostume("2444")
+	id := "1846"
+	costume, err := costumes.GetCostume(id)
 	if err != nil {
 		t.Fatalf("Failed to get costume: %v", err)
 	}
@@ -232,15 +233,15 @@ func TestCostumeBuildDataTar(t *testing.T) {
 	}
 	tar, err := fetchCostumeData(t.Context(), client, costume.AssetBundleName, costume.GetDescription(regionSelected), regionSelected)
 	if err != nil {
-		t.Fatalf("Failed to fetch costume data for costume %s: %v", "2444", err)
+		t.Fatalf("Failed to fetch costume data for costume %s: %v", id, err)
 	}
 	if tar == nil {
-		t.Fatalf("Fetched costume data for costume %s is nil", "2444")
+		t.Fatalf("Fetched costume data for costume %s is nil", id)
 	}
-	if err := os.WriteFile("costume.tar", tar, 0644); err != nil {
-		t.Fatalf("Failed to write costume data to file for costume %s: %v", "2444", err)
+	if err := os.WriteFile("costume.zip", tar.(*bytes.Buffer).Bytes(), 0644); err != nil {
+		t.Fatalf("Failed to write costume data to file for costume %s: %v", id, err)
 	}
-	t.Logf("Successfully fetched and wrote costume data for costume %s", "2444")
+	t.Logf("Successfully fetched and wrote costume data for costume %s", id)
 }
 
 func TestCostumeIcons(t *testing.T) {
